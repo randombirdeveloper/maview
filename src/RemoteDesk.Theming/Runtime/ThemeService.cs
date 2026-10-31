@@ -47,6 +47,9 @@ internal sealed class ThemeService : IThemeService
         NotifyListeners(new ThemeChangedEvent(CurrentTheme));
     }
 
+    public ThemeDefinition Preview(SchemeId schemeId, PaletteId paletteId) =>
+        ComposeTheme(schemeId, paletteId);
+
     public void RegisterPalette(IPrimaryPalette palette)
     {
         ArgumentNullException.ThrowIfNull(palette);

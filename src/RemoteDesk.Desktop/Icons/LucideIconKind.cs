@@ -18,5 +18,7 @@ internal enum LucideIconKind
     Eye = 13,
     EyeOff = 14,
     Trash = 15,
-    Activity = 16
+    Activity = 16,
+    ChevronDown = 17,
+    Palette = 18
 }

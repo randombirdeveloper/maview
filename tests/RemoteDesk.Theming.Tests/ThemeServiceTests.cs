@@ -36,6 +36,20 @@ public sealed class ThemeServiceTests
     }
 
     [Fact]
+    public void Preview_WhenCalled_ReturnsComposedThemeWithoutChangingCurrentTheme()
+    {
+        var store = Substitute.For<IThemeStore>();
+        var service = CreateService(store);
+
+        var preview = service.Preview(SchemeId.Light, PaletteId.Orange);
+
+        preview.Scheme.ShouldBe(SchemeId.Light);
+        preview.Palette.ShouldBe(PaletteId.Orange);
+        service.CurrentTheme.Scheme.ShouldBe(SchemeId.DarkGray);
+        service.CurrentTheme.Palette.ShouldBe(PaletteId.Red);
+    }
+
+    [Fact]
     public void JsonThemeStore_WhenSavedAndLoaded_RoundTripsSelection()
     {
         var path = Path.Combine(Path.GetTempPath(), $"remotedesk-theme-{Guid.NewGuid():N}.json");

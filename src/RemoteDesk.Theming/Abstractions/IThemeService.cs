@@ -15,6 +15,8 @@ public interface IThemeService
 
     void Apply(SchemeId schemeId, PaletteId paletteId);
 
+    ThemeDefinition Preview(SchemeId schemeId, PaletteId paletteId);
+
     void RegisterPalette(IPrimaryPalette palette);
 
     void UnregisterPalette(PaletteId paletteId);
