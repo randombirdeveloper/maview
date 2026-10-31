@@ -66,6 +66,8 @@ internal sealed class UserPreferencesStore
         _flags[SettingsKeys.ThumbnailsEnabled.Value] = true;
         _flags[SettingsKeys.SessionHighFps.Value] = false;
         _flags[SettingsKeys.SecurityRequireConsent.Value] = true;
+        _flags[SettingsKeys.SecurityRequirePairingCode.Value] = true;
+        _flags[SettingsKeys.SecurityTrustedPasswordless.Value] = true;
         _flags[SettingsKeys.SecurityRotatePassword.Value] = true;
         _flags[SettingsKeys.SecurityLockOnEnd.Value] = false;
         _flags[SettingsKeys.SecurityAuditLog.Value] = true;
@@ -83,6 +85,10 @@ internal sealed class UserPreferencesStore
         {
             _unattendedPolicy.ApprovePeer(new PeerId(peer));
         }
+
+        _unattendedPolicy.ConfigurePairingPolicy(
+            GetFlag(SettingsKeys.SecurityRequirePairingCode, true),
+            GetFlag(SettingsKeys.SecurityTrustedPasswordless, true));
 
         var allowUnattended = GetFlag(CommonKeys.OptionUnattended, false) ||
                               !GetFlag(SettingsKeys.SecurityRequireConsent, true);

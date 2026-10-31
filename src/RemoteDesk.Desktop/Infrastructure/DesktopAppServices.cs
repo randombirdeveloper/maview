@@ -13,6 +13,7 @@ using RemoteDesk.Sessions.Retention;
 using RemoteDesk.Sessions.Thumbnails;
 using RemoteDesk.Theming.Abstractions;
 using RemoteDesk.Transport;
+using RemoteDesk.Transport.Streams;
 
 namespace RemoteDesk.Desktop.Infrastructure;
 
@@ -55,6 +56,12 @@ internal sealed class DesktopAppServices
     public required IInputInjector InputInjector { get; init; }
 
     public required ISecureChannel SecureChannel { get; init; }
+
+    public required ISignalingClient SignalingClient { get; init; }
+
+    public required TcpPeerTransportNode PeerTransportNode { get; init; }
+
+    public required SessionTelemetryTracker TelemetryTracker { get; init; }
 
     public required IExtensionHost ExtensionHost { get; init; }
 

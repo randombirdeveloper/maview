@@ -20,6 +20,8 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private readonly HostIdentityCard _hostCard;
     private readonly LiveSessionStagePanel _liveStage;
     private readonly Border _remoteCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(24), BorderThickness = new Thickness(1) };
+    private readonly Border _statusBanner = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), IsVisible = false };
+    private readonly TextBlock _statusBannerText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _remoteTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold };
     private readonly TextBlock _remoteSubtitle = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _quickPeersLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
@@ -28,9 +30,10 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private readonly PathIcon _connectIcon;
     private readonly Button _connectBtn = new() { Padding = new Thickness(18, 12), CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly StyledTextInput _peerInput = new(LucideIconKind.Monitor, "739 104 825");
-    private readonly StyledTextInput _codeInput = new(LucideIconKind.Key, "Mvw-841920");
+    private readonly StyledTextInput _codeInput;
     private readonly StyledCheckBox _thumbnailCheck;
     private readonly StyledCheckBox _unattendedCheck;
+    private string _lastSyncedHostCode = string.Empty;
 
     public ConnectWorkspacePanel(ActiveSessionController controller, UserPreferencesStore preferences)
     {
@@ -39,12 +42,15 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         _controller = controller;
         _hostCard = new HostIdentityCard(controller, preferences);
         _liveStage = new LiveSessionStagePanel(controller);
+        _lastSyncedHostCode = $"Mvw-{controller.CurrentPairingCode.Value}";
+        _codeInput = new StyledTextInput(LucideIconKind.Key, _lastSyncedHostCode);
+        _statusBanner.Child = _statusBannerText;
         Spacing = 22;
         _connectIcon = VectorIconFactory.Create(LucideIconKind.Link, 16, Brushes.White);
         _thumbnailCheck = CreateBoundCheck(preferences, CommonKeys.OptionCaptureThumbnail, true);
         _unattendedCheck = CreateBoundCheck(preferences, CommonKeys.OptionUnattended, false);
         _connectBtn.Click += async (_, _) =>
-            await _controller.StartOutgoingAsync(_peerInput.Text, null, CancellationToken.None).ConfigureAwait(true);
+            await _controller.StartOutgoingWithCodeAsync(_peerInput.Text, _codeInput.Text, CancellationToken.None).ConfigureAwait(true);
         Children.Add(BuildTopCardsGrid());
         Children.Add(_liveStage);
     }
@@ -53,9 +59,11 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(theme);
+        SyncCodeInputIfUntouched();
         _hostCard.SyncPasswordText();
         ApplyLocalization(localizer);
         ApplyTheme(theme);
+        UpdateStatusBanner(localizer, theme);
         _liveStage.RefreshStage(localizer, theme);
     }
 
@@ -90,6 +98,55 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private static StyledCheckBox CreateBoundCheck(UserPreferencesStore preferences, LocaleKey key, bool fallback) =>
         new(preferences.GetFlag(key, fallback), val => preferences.SetFlag(key, val));
 
+    private void SyncCodeInputIfUntouched()
+    {
+        var currentFormatted = $"Mvw-{_controller.CurrentPairingCode.Value}";
+        if (string.Equals(_codeInput.Text, _lastSyncedHostCode, StringComparison.Ordinal))
+        {
+            _codeInput.SetText(currentFormatted);
+        }
+
+        _lastSyncedHostCode = currentFormatted;
+    }
+
+    private void UpdateStatusBanner(ILocalizer localizer, ThemeDefinition theme)
+    {
+        if (_controller.LastErrorKey is { } errorKey)
+        {
+            var args = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["peer"] = _controller.LastErrorPeerId ?? _peerInput.Text
+            };
+            _statusBannerText.Text = localizer.Format(errorKey, args);
+            StyleStatusBanner(theme, ThemeToken.Danger);
+            _statusBanner.IsVisible = true;
+            return;
+        }
+
+        if (_controller.ActiveSession is { } active)
+        {
+            var args = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["peer"] = active.Peer.Name.Value,
+                ["mode"] = localizer[CommonKeys.TransportModeDirect]
+            };
+            _statusBannerText.Text = localizer.Format(CommonKeys.StatusConnectedBanner, args);
+            StyleStatusBanner(theme, ThemeToken.Success);
+            _statusBanner.IsVisible = true;
+            return;
+        }
+
+        _statusBanner.IsVisible = false;
+    }
+
+    private void StyleStatusBanner(ThemeDefinition theme, ThemeToken accentToken)
+    {
+        var accent = ThemeBrushMap.Resolve(theme, accentToken);
+        _statusBanner.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
+        _statusBanner.BorderBrush = accent;
+        _statusBannerText.Foreground = accent;
+    }
+
     private Grid BuildTopCardsGrid()
     {
         _remoteCard.Child = BuildRemoteStack();
@@ -116,6 +173,7 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         stack.Children.Add(_codeInput);
         stack.Children.Add(_thumbnailCheck);
         stack.Children.Add(_unattendedCheck);
+        stack.Children.Add(_statusBanner);
         stack.Children.Add(_connectBtn);
         return stack;
     }

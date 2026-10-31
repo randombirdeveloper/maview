@@ -99,9 +99,12 @@ internal sealed class AuditTrailCard : Border
 
     private Border BuildAuditRow(AuditEntry entry, ThemeDefinition theme)
     {
-        var badgeToken = entry.Action is AuditAction.ConsentDenied or AuditAction.PairingCodeFailed
-            ? ThemeToken.Danger
-            : ThemeToken.Success;
+        var badgeToken = entry.Action switch
+        {
+            AuditAction.ConsentDenied or AuditAction.PairingCodeFailed => ThemeToken.Danger,
+            AuditAction.PermissionChanged => ThemeToken.Warning,
+            _ => ThemeToken.Success
+        };
         var icon = VectorIconFactory.Create(LucideIconKind.Shield, 15, ThemeBrushMap.Resolve(theme, badgeToken));
         var label = new TextBlock
         {

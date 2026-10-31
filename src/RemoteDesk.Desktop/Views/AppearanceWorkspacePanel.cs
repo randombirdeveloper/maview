@@ -188,6 +188,8 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
             new (LocaleKey, bool)[]
             {
                 (SettingsKeys.SecurityRequireConsent, true),
+                (SettingsKeys.SecurityRequirePairingCode, true),
+                (SettingsKeys.SecurityTrustedPasswordless, true),
                 (SettingsKeys.SecurityRotatePassword, true),
                 (SettingsKeys.SecurityLockOnEnd, false),
                 (SettingsKeys.SecurityAuditLog, true)

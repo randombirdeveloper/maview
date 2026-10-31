@@ -94,7 +94,8 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void WireStageActions()
     {
-        _toggleAccessBtn.Click += (_, _) => _controller.ToggleActiveAccessLevel();
+        _toggleAccessBtn.Click += async (_, _) =>
+            await _controller.ToggleActiveAccessLevelAsync(CancellationToken.None).ConfigureAwait(true);
         _snapshotBtn.Click += async (_, _) => await CaptureManualSnapshotAsync().ConfigureAwait(true);
         _disconnectBtn.Click += async (_, _) => await _controller.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
         _screenViewport.PointerPressed += OnViewportPointerPressed;
@@ -160,7 +161,12 @@ internal sealed class LiveSessionStagePanel : Border
         var peerName = _controller.ActiveSession?.Peer.Name.Value ?? "Maview";
         var titleArgs = new Dictionary<string, object?>(StringComparer.Ordinal) { ["peer"] = peerName };
         _stageTitle.Text = localizer.Format(CommonKeys.LiveStageTitle, titleArgs);
-        var telArgs = new Dictionary<string, object?>(StringComparer.Ordinal) { ["fps"] = 30, ["kb"] = 420 };
+        var snapshot = _controller.GetTelemetrySnapshot();
+        var telArgs = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["fps"] = snapshot.Fps,
+            ["kb"] = snapshot.KilobytesPerSecond
+        };
         _telemetryText.Text = localizer.Format(CommonKeys.LiveTelemetryFormat, telArgs);
     }
 
@@ -213,6 +219,11 @@ internal sealed class LiveSessionStagePanel : Border
 
         using var lease = await _controller.CaptureFrameAsync(CancellationToken.None).ConfigureAwait(true);
         FrameBitmapRenderer.CopyFrameToBitmap(lease.Memory.Span, _canvasBitmap);
+        if (_localizer is not null)
+        {
+            UpdateActiveTexts(_localizer);
+        }
+
         _screenImage.InvalidateVisual();
     }
 
