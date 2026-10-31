@@ -15,14 +15,14 @@ Rules for this file:
 | Field | Value |
 |---|---|
 | Name | RemoteDesk (placeholder) |
-| Phase | Core Modules |
+| Phase | Desktop Ready |
 | Runtime | .NET 10, C# 14 |
 | UI | Avalonia UI |
 | Languages shipped | en, tr |
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | e6079a0 |
+| Last commit | 020b73b |
 
 ## 2. Module Map
 
@@ -33,16 +33,16 @@ Use this map to open only the files you need.
 | RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity, ThumbnailRef, LocaleKey | implemented |
 | RemoteDesk.Application | Use cases, ports | SessionHandlerBase, IStartSessionHandler, ISessionRepository, ConsentDeniedException | implemented |
 | RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | implemented |
-| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, FramePool | scaffolded |
-| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector | scaffolded |
-| RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | scaffolded |
+| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, FramePool, FrameLease | implemented |
+| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent | implemented |
+| RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | implemented |
 | RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog, ISessionIndicator, UnattendedAccessPolicy, PairingCode | implemented |
 | RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore, BoundedThumbnailCache | implemented |
 | RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog, ILocalizationService, ICultureFormatter | implemented |
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
-| RemoteDesk.Desktop | Views, view models, composition root | App | scaffolded |
+| RemoteDesk.Desktop | Views, view models, composition root | ViewModelBase, SessionListItemViewModel, DesktopServiceCollectionExtensions | implemented |
 | backend | Signaling and relay in Go | none | not started |
 
 ## 3. Architecture Decisions
@@ -63,6 +63,7 @@ Use this map to open only the files you need.
 - Change notifications in `ILocalizationService` and `IThemeService` use `IDisposable Subscribe(...)` tokens for deterministic cleanup with `SubscriptionBag`.
 - `ContributionRegistry` stores value snapshots keyed by `ExtensionId` so host registries never retain references to types inside collectible `AssemblyLoadContext` instances.
 - `BoundedThumbnailCache` constructs and owns `DecodedThumbnailItem` instances internally via `CacheThumbnail` and disposes evicted items deterministically.
+- `FramePool` and `FrameLease` use `SharedFrameBuffer` reference counting (`Share()`/`Dispose()`) to return buffers to `ArrayPool<byte>.Shared` with `clearArray: true` when the last lease is disposed.
 
 ## 5. Open Tasks
 
@@ -82,7 +83,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Implement consent gate, single-use pairing codes, session indicator, audit log, and start session handler | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Domain.Tests |
+| 2026-10-31 | pending | feat | Implement capture frame pool, guarded input injector, loopback secure channel, and desktop MVVM view models | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-10-31 | 020b73b | feat | Implement consent gate, single-use pairing codes, session indicator, audit log, and start session handler | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Domain.Tests |
 | 2026-10-31 | e6079a0 | feat | Implement session catalog, SHA-256 verified thumbnail store, bounded cache, and SQLite repository | RemoteDesk.Application, RemoteDesk.Infrastructure, RemoteDesk.Sessions, RemoteDesk.Sessions.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 8b08a56 | feat | Implement collectible extension host, first-party extensions, and unload leak tests | RemoteDesk.Extensions.Abstractions, RemoteDesk.Extensions.Host, extensions/, RemoteDesk.Extensions.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 712bdcb | theme | Implement theming engine with 4 schemes, 5 palettes, and WCAG contrast validation | RemoteDesk.Theming, RemoteDesk.Theming.Tests |

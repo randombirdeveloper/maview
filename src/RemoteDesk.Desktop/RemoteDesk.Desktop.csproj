@@ -17,4 +17,7 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RemoteDesk.Leak.Tests" />
+  </ItemGroup>
 </Project>
