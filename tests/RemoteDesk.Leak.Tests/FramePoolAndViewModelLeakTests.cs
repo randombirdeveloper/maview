@@ -5,11 +5,15 @@ using RemoteDesk.Desktop;
 using RemoteDesk.Desktop.Infrastructure;
 using RemoteDesk.Desktop.ViewModels;
 using RemoteDesk.Domain;
+using RemoteDesk.Extensions.Host;
+using RemoteDesk.Infrastructure;
 using RemoteDesk.Input;
 using RemoteDesk.Localization;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
+using RemoteDesk.Security;
 using RemoteDesk.Security.Consent;
+using RemoteDesk.Sessions;
 using RemoteDesk.Sessions.Abstractions;
 using RemoteDesk.Theming;
 using RemoteDesk.Theming.Abstractions;
@@ -154,6 +158,86 @@ public sealed class FramePoolAndViewModelLeakTests
         var received = await channel.ReceiveAsync(ct);
 
         received.ToArray().ShouldBe(expected);
+    }
+
+    [Fact]
+    public void RevokePeerAndLinkedFlags_UserPreferencesStore_RemovesPeerAndSyncsThumbnailFlags()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"remotedesk-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            var policy = new UnattendedAccessPolicy();
+            var store = new UserPreferencesStore(tempPath, policy);
+            store.SetFlag(CommonKeys.OptionUnattended, true);
+            store.ApprovePeer("739 104 825");
+            store.RevokePeer("739 104 825");
+            store.SetFlag(CommonKeys.OptionCaptureThumbnail, false);
+
+            var reloadedPolicy = new UnattendedAccessPolicy();
+            var reloadedStore = new UserPreferencesStore(tempPath, reloadedPolicy);
+
+            reloadedPolicy.CanAutoApprove(new PeerId("739 104 825")).ShouldBeFalse();
+            reloadedStore.GetFlag(SettingsKeys.ThumbnailsEnabled, true).ShouldBeFalse();
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task StartOutgoingWithCodeAsync_WhenSessionAlreadyActive_SwitchesPeerAndExchangesEncryptedMessage()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tempDir = Path.Combine(Path.GetTempPath(), $"remotedesk-shell-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            await using var provider = BuildFullShellProvider(tempDir);
+            var controller = provider.GetRequiredService<ActiveSessionController>();
+            var firstCode = $"Mvw-{controller.CurrentPairingCode.Value}";
+            var firstStarted = await controller.StartOutgoingWithCodeAsync("739 104 825", firstCode, ct);
+            var secondCode = $"Mvw-{controller.CurrentPairingCode.Value}";
+            var secondStarted = await controller.StartOutgoingWithCodeAsync("518 209 441", secondCode, ct);
+            var echoed = await controller.ExchangeChannelMessageAsync("ping-test", ct);
+            var injected = controller.TryInjectInput(120, 90, 1);
+            await controller.DisconnectActiveAsync(ct);
+
+            firstStarted.ShouldBeTrue();
+            secondStarted.ShouldBeTrue();
+            echoed.ShouldBe("ping-test");
+            injected.ShouldBeTrue();
+            controller.GetTelemetrySnapshot().RouteMode.ShouldBe(TransportRouteMode.DirectPeerTls);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    private static ServiceProvider BuildFullShellProvider(string tempDir)
+    {
+        var services = new ServiceCollection();
+        var repoRoot = FindRepoRoot();
+        var consentBridge = new ConsentModalBridge();
+        services.AddSingleton(TimeProvider.System);
+        services.AddRemoteDeskLocalization(Path.Combine(repoRoot, "locales"));
+        services.AddRemoteDeskTheming(Path.Combine(tempDir, "theme.json"));
+        services.AddRemoteDeskInfrastructure($"Data Source={Path.Combine(tempDir, "sessions.db")};Pooling=False");
+        services.AddRemoteDeskSessions(tempDir);
+        services.AddRemoteDeskSecurity(Path.Combine(tempDir, "audit.jsonl"), consentBridge.PromptAsync);
+        services.AddRemoteDeskCapture();
+        services.AddRemoteDeskInput();
+        services.AddRemoteDeskTransport();
+        services.AddRemoteDeskExtensionHost();
+        services.AddRemoteDeskDesktopShell(Path.Combine(tempDir, "prefs.json"), consentBridge);
+        return services.BuildServiceProvider();
     }
 
     private static ServiceProvider BuildDesktopServiceProvider()

@@ -5,7 +5,6 @@ using Avalonia.Media;
 using RemoteDesk.Desktop.Icons;
 using RemoteDesk.Desktop.Infrastructure;
 using RemoteDesk.Domain;
-using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Sessions.Thumbnails;
 using RemoteDesk.Theming.Composition;
@@ -15,6 +14,9 @@ namespace RemoteDesk.Desktop.Controls;
 
 internal sealed class SessionHistoryRowCard : Border
 {
+    private readonly DesktopAppServices _services;
+    private readonly ThemeDefinition _theme;
+
     public SessionHistoryRowCard(
         SessionRecord session,
         ThumbnailReadResult thumbnail,
@@ -22,24 +24,26 @@ internal sealed class SessionHistoryRowCard : Border
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(thumbnail);
+        _services = context.Services;
+        _theme = context.Theme;
         CornerRadius = new CornerRadius(12);
         Padding = new Thickness(14, 12);
         BorderThickness = new Thickness(1);
-        Background = ThemeBrushMap.Resolve(context.Theme, ThemeToken.SurfaceElevated);
+        Background = ThemeBrushMap.Resolve(_theme, ThemeToken.SurfaceElevated);
         BorderBrush = ThemeBrushMap.Resolve(
-            context.Theme,
+            _theme,
             session.IsActive ? ThemeToken.SessionActiveIndicator : ThemeToken.Border);
-        Child = BuildGrid(session, thumbnail, context);
+        Child = BuildGrid(session, thumbnail, (context.OnReconnect, context.OnDelete));
     }
 
-    private static Grid BuildGrid(
+    private Grid BuildGrid(
         SessionRecord session,
         ThumbnailReadResult thumbnail,
-        (DesktopAppServices Services, ThemeDefinition Theme, Action<SessionRecord> OnReconnect, Action<SessionId> OnDelete) ctx)
+        (Action<SessionRecord> OnReconnect, Action<SessionId> OnDelete) callbacks)
     {
-        var thumbFrame = BuildThumbnailPreview(thumbnail, ctx.Theme);
-        var infoStack = BuildInfoColumn(session, thumbnail, ctx.Services, ctx.Theme);
-        var actions = BuildActions(session, ctx);
+        var thumbFrame = BuildThumbnailPreview(thumbnail);
+        var infoStack = BuildInfoColumn(session, thumbnail);
+        var actions = BuildActions(session, callbacks.OnReconnect, callbacks.OnDelete);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 16 };
         Grid.SetColumn(thumbFrame, 0);
         Grid.SetColumn(infoStack, 1);
@@ -50,7 +54,7 @@ internal sealed class SessionHistoryRowCard : Border
         return grid;
     }
 
-    private static Border BuildThumbnailPreview(ThumbnailReadResult thumbnail, ThemeDefinition theme)
+    private Border BuildThumbnailPreview(ThumbnailReadResult thumbnail)
     {
         var bmp = FrameBitmapRenderer.CreateFromThumbnail(thumbnail);
         var img = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
@@ -61,96 +65,109 @@ internal sealed class SessionHistoryRowCard : Border
             CornerRadius = new CornerRadius(8),
             ClipToBounds = true,
             BorderThickness = new Thickness(1),
-            BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Primary),
+            BorderBrush = ThemeBrushMap.Resolve(_theme, ThemeToken.Primary),
             Child = img
         };
     }
 
-    private static StackPanel BuildInfoColumn(
-        SessionRecord session,
-        ThumbnailReadResult thumbnail,
-        DesktopAppServices services,
-        ThemeDefinition theme)
+    private StackPanel BuildInfoColumn(SessionRecord session, ThumbnailReadResult thumbnail)
     {
-        var titleRow = BuildTitleWithBadge(session, thumbnail, services.Localization, services.TitleFormatter.Format(session), theme);
-        var duration = (session.EndedAt ?? services.TimeProvider.GetUtcNow()) - session.StartedAt;
-        var metaText = $"{session.Peer.Id.Value}  •  {services.CultureFormatter.FormatDate(session.StartedAt)}  •  {services.CultureFormatter.FormatDuration(duration)}";
+        var titleRow = BuildTitleWithBadge(session, thumbnail);
+        var duration = (session.EndedAt ?? _services.TimeProvider.GetUtcNow()) - session.StartedAt;
+        var metaText = $"{session.Peer.Id.Value}  •  {_services.CultureFormatter.FormatDate(session.StartedAt)}  •  {_services.CultureFormatter.FormatDuration(duration)}";
         var stack = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         stack.Children.Add(titleRow);
         stack.Children.Add(new TextBlock
         {
             Text = metaText,
             FontSize = 12.5,
-            Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary)
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = ThemeBrushMap.Resolve(_theme, ThemeToken.TextSecondary)
         });
         return stack;
     }
 
-    private static StackPanel BuildTitleWithBadge(
-        SessionRecord session,
-        ThumbnailReadResult thumbnail,
-        ILocalizer localizer,
-        string titleText,
-        ThemeDefinition theme)
+    private WrapPanel BuildTitleWithBadge(SessionRecord session, ThumbnailReadResult thumbnail)
+    {
+        var badge = CreateStatusBadge(session, thumbnail);
+        var row = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(new TextBlock
+        {
+            Text = _services.TitleFormatter.Format(session),
+            FontSize = 14.5,
+            FontWeight = FontWeight.Bold,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 10, 2),
+            Foreground = ThemeBrushMap.Resolve(_theme, ThemeToken.TextPrimary)
+        });
+        row.Children.Add(badge);
+        return row;
+    }
+
+    private Border CreateStatusBadge(SessionRecord session, ThumbnailReadResult thumbnail)
     {
         var badgeText = session.IsActive
-            ? localizer[SessionKeys.BadgeActive]
-            : localizer[SessionKeys.BadgeVerified];
+            ? _services.Localization[SessionKeys.BadgeActive]
+            : _services.Localization[SessionKeys.BadgeVerified];
         var badgeToken = session.IsActive
             ? ThemeToken.SessionActiveIndicator
             : (thumbnail.IsPlaceholder ? ThemeToken.Warning : ThemeToken.Success);
-        var badge = new Border
+        return new Border
         {
             CornerRadius = new CornerRadius(5),
             Padding = new Thickness(7, 2),
-            Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle),
+            Margin = new Thickness(0, 0, 0, 2),
+            Background = ThemeBrushMap.Resolve(_theme, ThemeToken.PrimarySubtle),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = badgeText,
                 FontSize = 10.5,
                 FontWeight = FontWeight.Bold,
-                Foreground = ThemeBrushMap.Resolve(theme, badgeToken)
+                Foreground = ThemeBrushMap.Resolve(_theme, badgeToken)
             }
         };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(new TextBlock
-        {
-            Text = titleText,
-            FontSize = 14.5,
-            FontWeight = FontWeight.Bold,
-            Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary)
-        });
-        row.Children.Add(badge);
-        return row;
     }
 
-    private static StackPanel BuildActions(
+    private StackPanel BuildActions(
         SessionRecord session,
-        (DesktopAppServices Services, ThemeDefinition Theme, Action<SessionRecord> OnReconnect, Action<SessionId> OnDelete) ctx)
+        Action<SessionRecord> onReconnect,
+        Action<SessionId> onDelete)
     {
-        var reconnectBtn = new Button
-        {
-            Content = ctx.Services.Localization[CommonKeys.ActionReconnect],
-            Padding = new Thickness(14, 7),
-            CornerRadius = new CornerRadius(8),
-            FontWeight = FontWeight.SemiBold,
-            Background = ThemeBrushMap.Resolve(ctx.Theme, ThemeToken.Primary),
-            Foreground = ThemeBrushMap.Resolve(ctx.Theme, ThemeToken.OnPrimary)
-        };
-        reconnectBtn.Click += (_, _) => ctx.OnReconnect(session);
-        var removeBtn = new Button
-        {
-            Content = VectorIconFactory.Create(LucideIconKind.Trash, 15, ThemeBrushMap.Resolve(ctx.Theme, ThemeToken.TextSecondary)),
-            Padding = new Thickness(9, 7),
-            CornerRadius = new CornerRadius(8),
-            Background = ThemeBrushMap.Resolve(ctx.Theme, ThemeToken.Surface)
-        };
-        var targetId = session.Id;
-        removeBtn.Click += (_, _) => ctx.OnDelete(targetId);
+        var reconnectBtn = CreateReconnectButton(session, onReconnect);
+        var removeBtn = CreateDeleteButton(session.Id, onDelete);
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         panel.Children.Add(reconnectBtn);
         panel.Children.Add(removeBtn);
         return panel;
+    }
+
+    private Button CreateReconnectButton(SessionRecord session, Action<SessionRecord> onReconnect)
+    {
+        var btn = new Button
+        {
+            Content = _services.Localization[CommonKeys.ActionReconnect],
+            Padding = new Thickness(14, 7),
+            CornerRadius = new CornerRadius(8),
+            FontWeight = FontWeight.SemiBold,
+            Background = ThemeBrushMap.Resolve(_theme, ThemeToken.Primary),
+            Foreground = ThemeBrushMap.Resolve(_theme, ThemeToken.OnPrimary)
+        };
+        btn.Click += (_, _) => onReconnect(session);
+        return btn;
+    }
+
+    private Button CreateDeleteButton(SessionId targetId, Action<SessionId> onDelete)
+    {
+        var btn = new Button
+        {
+            Content = VectorIconFactory.Create(LucideIconKind.Trash, 15, ThemeBrushMap.Resolve(_theme, ThemeToken.TextSecondary)),
+            Padding = new Thickness(9, 7),
+            CornerRadius = new CornerRadius(8),
+            Background = ThemeBrushMap.Resolve(_theme, ThemeToken.Surface)
+        };
+        ToolTip.SetTip(btn, _services.Localization[CommonKeys.ActionDelete]);
+        btn.Click += (_, _) => onDelete(targetId);
+        return btn;
     }
 }

@@ -111,6 +111,7 @@ internal sealed class AuditTrailCard : Border
             Text = $"{entry.Action}  •  {entry.PeerId.Value}",
             FontSize = 13,
             FontWeight = FontWeight.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary),
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -121,26 +122,25 @@ internal sealed class AuditTrailCard : Border
             Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary),
             VerticalAlignment = VerticalAlignment.Center
         };
-        return WrapAuditRow(icon, label, timeText, theme);
+        return WrapAuditRow(icon, label, timeText);
     }
 
-    private static Border WrapAuditRow(PathIcon icon, TextBlock label, TextBlock timeText, ThemeDefinition theme)
+    private Border WrapAuditRow(PathIcon icon, TextBlock label, TextBlock timeText)
     {
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(icon);
-        left.Children.Add(label);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        Grid.SetColumn(left, 0);
-        Grid.SetColumn(timeText, 1);
-        grid.Children.Add(left);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
+        Grid.SetColumn(icon, 0);
+        Grid.SetColumn(label, 1);
+        Grid.SetColumn(timeText, 2);
+        grid.Children.Add(icon);
+        grid.Children.Add(label);
         grid.Children.Add(timeText);
         return new Border
         {
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(12, 8),
             BorderThickness = new Thickness(1),
-            Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated),
-            BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border),
+            Background = ThemeBrushMap.Resolve(_theme!, ThemeToken.SurfaceElevated),
+            BorderBrush = ThemeBrushMap.Resolve(_theme!, ThemeToken.Border),
             Child = grid
         };
     }

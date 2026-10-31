@@ -20,10 +20,26 @@ internal sealed class SessionBootstrapSeeder(DesktopAppServices services)
         var existing = await services.SessionCatalog.ListAsync(cancellationToken).ConfigureAwait(true);
         if (existing.Count > 0)
         {
+            await CloseOrphanedSessionsAsync(existing, cancellationToken).ConfigureAwait(true);
             return;
         }
 
         await SeedInitialSessionsAsync(cancellationToken).ConfigureAwait(true);
+    }
+
+    private async Task CloseOrphanedSessionsAsync(
+        IReadOnlyList<SessionRecord> existing,
+        CancellationToken cancellationToken)
+    {
+        var now = services.TimeProvider.GetUtcNow();
+        foreach (var session in existing)
+        {
+            if (session.IsActive && services.SessionIndicator.ActivePeerName is null)
+            {
+                session.End(now);
+                await services.SessionRepository.SaveAsync(session, cancellationToken).ConfigureAwait(true);
+            }
+        }
     }
 
     private async Task SeedInitialSessionsAsync(CancellationToken cancellationToken)

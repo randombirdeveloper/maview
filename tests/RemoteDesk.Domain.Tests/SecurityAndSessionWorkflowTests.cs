@@ -149,6 +149,68 @@ public sealed class SecurityAndSessionWorkflowTests : IDisposable
         await Should.ThrowAsync<SelfConnectionException>(() => handler.HandleAsync(request, ct));
     }
 
+    [Fact]
+    public async Task HandleAsync_TrustedPeerWithNonEmptyStalePairingCode_BypassesValidation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = new DateTimeOffset(2026, 4, 20, 12, 0, 0, TimeSpan.Zero);
+        var (handler, policy, _) = CreateGuardedWorkflowStack(now, "841920");
+        var peerId = new PeerId("518 209 441");
+        policy.ApprovePeer(peerId);
+        policy.ConfigurePairingPolicy(requirePairingCode: true, allowTrustedPasswordless: true);
+        var peer = new PeerIdentity(peerId, new PeerName("Trusted-Node"));
+        var request = new StartSessionRequest(peer, SessionDirection.Outgoing, SessionAccessLevel.FullControl)
+        {
+            PairingCode = "Mvw-000000"
+        };
+
+        var session = await handler.HandleAsync(request, ct);
+
+        session.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void RevokePeer_PreviouslyApprovedPeer_RemovesTrustAndRestoresPairingRequirement()
+    {
+        var policy = new UnattendedAccessPolicy();
+        policy.Enable(SessionAccessLevel.FullControl);
+        var peerId = new PeerId("518 209 441");
+        policy.ApprovePeer(peerId);
+        policy.ConfigurePairingPolicy(requirePairingCode: true, allowTrustedPasswordless: true);
+
+        policy.RevokePeer(peerId);
+
+        policy.CanAutoApprove(peerId).ShouldBeFalse();
+        policy.RequiresPairingCodeFor(peerId).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task RequestConsentAsync_InteractiveConsentDisabled_AutoApprovesWithoutPrompt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = new DateTimeOffset(2026, 4, 20, 12, 0, 0, TimeSpan.Zero);
+        var clock = new FixedTimeProvider(now);
+        var policy = new UnattendedAccessPolicy();
+        policy.ConfigureConsentPolicy(requireInteractiveConsent: false, SessionAccessLevel.ViewOnly);
+        var promptCalled = false;
+        var gate = new InteractiveConsentGate(
+            (prompt, _) =>
+            {
+                promptCalled = true;
+                return Task.FromResult(new ConsentDecision(false, prompt.RequestedAccess, now));
+            },
+            policy,
+            clock);
+        var peer = new PeerIdentity(new PeerId("909 111 222"), new PeerName("Auto-Peer"));
+        var prompt = new ConsentPrompt(peer, SessionAccessLevel.FullControl, now);
+
+        var decision = await gate.RequestConsentAsync(prompt, ct);
+
+        promptCalled.ShouldBeFalse();
+        decision.IsGranted.ShouldBeTrue();
+        decision.GrantedAccess.ShouldBe(SessionAccessLevel.ViewOnly);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempRoot))

@@ -36,7 +36,11 @@ func NewServer(
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("POST /v1/peers/register", s.handleRegister)
+	mux.HandleFunc("GET /v1/peers/resolve", s.handleResolve)
 	mux.HandleFunc("POST /v1/signals/send", s.handleSignalSend)
+	mux.HandleFunc("POST /v1/signals/poll", s.handleSignalPoll)
+	mux.HandleFunc("POST /v1/pairing/issue", s.handlePairingIssue)
+	mux.HandleFunc("POST /v1/pairing/redeem", s.handlePairingRedeem)
 	s.httpSrv = &http.Server{
 		Addr:              cfg.ListenAddr,
 		Handler:           mux,
@@ -81,6 +85,17 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusCreated)
 }
 
+func (s *Server) handleResolve(w http.ResponseWriter, r *http.Request) {
+	peerID := r.URL.Query().Get("peerId")
+	entry, err := s.registry.Resolve(r.Context(), peerID)
+	if err != nil {
+		http.Error(w, "peer not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(entry)
+}
+
 func (s *Server) handleSignalSend(w http.ResponseWriter, r *http.Request) {
 	var env signaling.Envelope
 	if err := json.NewDecoder(r.Body).Decode(&env); err != nil {
@@ -92,4 +107,53 @@ func (s *Server) handleSignalSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
+}
+
+func (s *Server) handleSignalPoll(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PeerID string `json:"peerId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	env, err := s.hub.Dequeue(r.Context(), req.PeerID)
+	if err != nil {
+		http.Error(w, "dequeue failed", http.StatusGatewayTimeout)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(env)
+}
+
+func (s *Server) handlePairingIssue(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PeerID string `json:"peerId"`
+		Code   string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if err := s.pairing.Issue(r.Context(), req.PeerID, req.Code, 5*time.Minute); err != nil {
+		http.Error(w, "pairing issue failed", http.StatusUnprocessableEntity)
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
+}
+
+func (s *Server) handlePairingRedeem(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		PeerID string `json:"peerId"`
+		Code   string `json:"code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	if err := s.pairing.Redeem(r.Context(), req.PeerID, req.Code); err != nil {
+		http.Error(w, "pairing redeem failed", http.StatusUnauthorized)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
 }

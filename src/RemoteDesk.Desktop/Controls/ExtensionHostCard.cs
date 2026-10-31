@@ -15,16 +15,18 @@ namespace RemoteDesk.Desktop.Controls;
 internal sealed class ExtensionHostCard : Border
 {
     private readonly ExtensionCatalogBootstrapper _bootstrapper;
-    private readonly TextBlock _titleBlock = new() { FontSize = 17, FontWeight = FontWeight.Bold };
+    private readonly Action? _onExtensionChanged;
+    private readonly TextBlock _titleBlock = new() { FontSize = 17, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _descBlock = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _rowsStack = new() { Spacing = 10 };
     private ILocalizer? _localizer;
     private ThemeDefinition? _theme;
 
-    public ExtensionHostCard(ExtensionCatalogBootstrapper bootstrapper)
+    public ExtensionHostCard(ExtensionCatalogBootstrapper bootstrapper, Action? onExtensionChanged = null)
     {
         ArgumentNullException.ThrowIfNull(bootstrapper);
         _bootstrapper = bootstrapper;
+        _onExtensionChanged = onExtensionChanged;
         CornerRadius = new CornerRadius(16);
         Padding = new Thickness(22);
         BorderThickness = new Thickness(1);
@@ -60,18 +62,15 @@ internal sealed class ExtensionHostCard : Border
         _rowsStack.Children.Clear();
         foreach (var item in ExtensionCatalogBootstrapper.Catalog)
         {
-            _rowsStack.Children.Add(BuildExtensionRow(item, _localizer, _theme));
+            _rowsStack.Children.Add(BuildExtensionRow(item));
         }
     }
 
-    private Border BuildExtensionRow(
-        (ExtensionId Id, string Folder, string DisplayName) item,
-        ILocalizer localizer,
-        ThemeDefinition theme)
+    private Border BuildExtensionRow((ExtensionId Id, string Folder, string DisplayName) item)
     {
         var isActive = _bootstrapper.GetState(item.Id) == ExtensionState.Active;
-        var info = BuildExtensionInfo(item, isActive, localizer, theme);
-        var toggleBtn = BuildToggleButton(item, isActive, localizer, theme);
+        var info = BuildExtensionInfo(item, isActive);
+        var toggleBtn = BuildToggleButton(item, isActive);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
         Grid.SetColumn(info, 0);
         Grid.SetColumn(toggleBtn, 1);
@@ -82,51 +81,50 @@ internal sealed class ExtensionHostCard : Border
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(14, 10),
             BorderThickness = new Thickness(1),
-            Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated),
-            BorderBrush = ThemeBrushMap.Resolve(theme, isActive ? ThemeToken.Primary : ThemeToken.Border),
+            Background = ThemeBrushMap.Resolve(_theme!, ThemeToken.SurfaceElevated),
+            BorderBrush = ThemeBrushMap.Resolve(_theme!, isActive ? ThemeToken.Primary : ThemeToken.Border),
             Child = grid
         };
     }
 
-    private static StackPanel BuildExtensionInfo(
+    private StackPanel BuildExtensionInfo(
         (ExtensionId Id, string Folder, string DisplayName) item,
-        bool isActive,
-        ILocalizer localizer,
-        ThemeDefinition theme)
+        bool isActive)
     {
-        var stateText = localizer[isActive ? SecurityKeys.ExtensionStateActive : SecurityKeys.ExtensionStateDisabled];
+        var stateText = _localizer![isActive ? SecurityKeys.ExtensionStateActive : SecurityKeys.ExtensionStateDisabled];
         var stack = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         stack.Children.Add(new TextBlock
         {
             Text = $"{item.DisplayName} ({item.Id.Value})",
             FontSize = 13.5,
             FontWeight = FontWeight.Bold,
-            Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary)
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = ThemeBrushMap.Resolve(_theme!, ThemeToken.TextPrimary)
         });
         stack.Children.Add(new TextBlock
         {
             Text = stateText,
             FontSize = 11.5,
             FontWeight = FontWeight.SemiBold,
-            Foreground = ThemeBrushMap.Resolve(theme, isActive ? ThemeToken.Success : ThemeToken.TextSecondary)
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = ThemeBrushMap.Resolve(_theme!, isActive ? ThemeToken.Success : ThemeToken.TextSecondary)
         });
         return stack;
     }
 
     private Button BuildToggleButton(
         (ExtensionId Id, string Folder, string DisplayName) item,
-        bool isActive,
-        ILocalizer localizer,
-        ThemeDefinition theme)
+        bool isActive)
     {
         var btn = new Button
         {
-            Content = localizer[isActive ? SecurityKeys.ExtensionUnloadAction : SecurityKeys.ExtensionLoadAction],
+            Content = _localizer![isActive ? SecurityKeys.ExtensionUnloadAction : SecurityKeys.ExtensionLoadAction],
             Padding = new Thickness(12, 7),
             CornerRadius = new CornerRadius(8),
             FontWeight = FontWeight.SemiBold,
-            Background = ThemeBrushMap.Resolve(theme, isActive ? ThemeToken.Surface : ThemeToken.Primary),
-            Foreground = ThemeBrushMap.Resolve(theme, isActive ? ThemeToken.TextPrimary : ThemeToken.OnPrimary)
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = ThemeBrushMap.Resolve(_theme!, isActive ? ThemeToken.Surface : ThemeToken.Primary),
+            Foreground = ThemeBrushMap.Resolve(_theme!, isActive ? ThemeToken.TextPrimary : ThemeToken.OnPrimary)
         };
         var targetId = item.Id;
         var targetFolder = item.Folder;
@@ -134,6 +132,7 @@ internal sealed class ExtensionHostCard : Border
         {
             await _bootstrapper.ToggleExtensionAsync(targetId, targetFolder, CancellationToken.None).ConfigureAwait(true);
             RebuildRows();
+            _onExtensionChanged?.Invoke();
         };
         return btn;
     }

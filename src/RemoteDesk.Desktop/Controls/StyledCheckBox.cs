@@ -24,6 +24,7 @@ internal sealed class StyledCheckBox : Border
     {
         FontSize = 13.5,
         FontWeight = FontWeight.Medium,
+        TextWrapping = TextWrapping.Wrap,
         VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -35,6 +36,7 @@ internal sealed class StyledCheckBox : Border
         IsChecked = initialChecked;
         Changed = onChanged;
         _checkIcon = VectorIconFactory.Create(LucideIconKind.Check, 13, Brushes.White);
+        _boxBorder.VerticalAlignment = VerticalAlignment.Center;
         _boxBorder.Child = _checkIcon;
         CornerRadius = new CornerRadius(10);
         Padding = new Thickness(12, 10);
@@ -54,6 +56,11 @@ internal sealed class StyledCheckBox : Border
 
     public void SetChecked(bool value)
     {
+        if (IsChecked == value)
+        {
+            return;
+        }
+
         IsChecked = value;
         if (_currentTheme is not null)
         {
@@ -78,14 +85,16 @@ internal sealed class StyledCheckBox : Border
         _checkIcon.IsVisible = IsChecked;
     }
 
-    private StackPanel BuildRow()
+    private Grid BuildRow()
     {
-        var row = new StackPanel
+        var row = new Grid
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 12,
             VerticalAlignment = VerticalAlignment.Center
         };
+        Grid.SetColumn(_boxBorder, 0);
+        Grid.SetColumn(_labelBlock, 1);
         row.Children.Add(_boxBorder);
         row.Children.Add(_labelBlock);
         return row;

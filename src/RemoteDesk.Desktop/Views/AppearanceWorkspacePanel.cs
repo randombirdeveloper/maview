@@ -20,6 +20,10 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
     private readonly SettingsCategoryCard _systemCard;
     private readonly SettingsCategoryCard _performanceCard;
     private readonly SettingsCategoryCard _securityCard;
+    private readonly Grid _controlsGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 24, RowSpacing = 16 };
+    private readonly Grid _categoriesGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16, RowSpacing = 16 };
+    private readonly StackPanel _langColumn;
+    private readonly StackPanel _studioColumn;
     private readonly Border _topCard = new()
     {
         CornerRadius = new CornerRadius(16),
@@ -27,11 +31,11 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         BorderThickness = new Thickness(1)
     };
 
-    private readonly TextBlock _settingsHeader = new() { FontSize = 18, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _settingsSubtitle = new() { FontSize = 13 };
-    private readonly TextBlock _languageLabel = new() { FontSize = 14, FontWeight = FontWeight.SemiBold };
+    private readonly TextBlock _settingsHeader = new() { FontSize = 18, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _settingsSubtitle = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _languageLabel = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _languageDesc = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _studioLabel = new() { FontSize = 14, FontWeight = FontWeight.SemiBold };
+    private readonly TextBlock _studioLabel = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _studioDesc = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly Button _openStudioBtn = new()
     {
@@ -59,6 +63,8 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         _languageDropdown = new LanguageDropdownControl(services.Localization, services.ThemeService, onChanged);
         _openStudioBtn.Content = _paletteIcon;
         _openStudioBtn.Click += (_, _) => onOpenStudio();
+        _langColumn = BuildLanguageColumn();
+        _studioColumn = BuildStudioColumn();
         _systemCard = CreateSystemCard(services.Preferences);
         _performanceCard = CreatePerformanceCard(services.Preferences);
         _securityCard = CreateSecurityCard(services.Preferences);
@@ -66,6 +72,12 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         _topCard.Child = BuildTopCardContent();
         Children.Add(_topCard);
         Children.Add(BuildCategoriesGrid());
+    }
+
+    public void ApplyResponsiveLayout(double availableWidth)
+    {
+        ArrangeControlsGrid(availableWidth < 680);
+        ArrangeCategoriesGrid(availableWidth < 880);
     }
 
     public void ApplyLocalization()
@@ -76,6 +88,10 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         _languageDesc.Text = _localization[SettingsKeys.LanguageDesc];
         _studioLabel.Text = _localization[SettingsKeys.ThemeStudioTitle];
         _studioDesc.Text = _localization[SettingsKeys.ThemeStudioSubtitle];
+        ToolTip.SetTip(_openStudioBtn, _localization[SettingsKeys.ThemeStudioButton]);
+        _systemCard.SyncPreferences();
+        _performanceCard.SyncPreferences();
+        _securityCard.SyncPreferences();
         _systemCard.ApplyLocalization(_localization);
         _performanceCard.ApplyLocalization(_localization);
         _securityCard.ApplyLocalization(_localization);
@@ -91,6 +107,27 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         _systemCard.ApplyTheme(theme);
         _performanceCard.ApplyTheme(theme);
         _securityCard.ApplyTheme(theme);
+    }
+
+    private void ArrangeControlsGrid(bool stacked)
+    {
+        _controlsGrid.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,*");
+        _controlsGrid.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "Auto");
+        Grid.SetColumn(_langColumn, 0);
+        Grid.SetRow(_langColumn, 0);
+        Grid.SetColumn(_studioColumn, stacked ? 0 : 1);
+        Grid.SetRow(_studioColumn, stacked ? 1 : 0);
+    }
+
+    private void ArrangeCategoriesGrid(bool stacked)
+    {
+        _categoriesGrid.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,*,*");
+        _categoriesGrid.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto,Auto" : "Auto");
+        for (var i = 0; i < _categoriesGrid.Children.Count; i++)
+        {
+            Grid.SetColumn(_categoriesGrid.Children[i], stacked ? 0 : i);
+            Grid.SetRow(_categoriesGrid.Children[i], stacked ? i : 0);
+        }
     }
 
     private void ApplyHeaderTheme(ThemeDefinition theme)
@@ -112,16 +149,13 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         var headerStack = new StackPanel { Spacing = 4 };
         headerStack.Children.Add(_settingsHeader);
         headerStack.Children.Add(_settingsSubtitle);
-        var controlsGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 24 };
-        var langColumn = BuildLanguageColumn();
-        var studioColumn = BuildStudioColumn();
-        Grid.SetColumn(langColumn, 0);
-        Grid.SetColumn(studioColumn, 1);
-        controlsGrid.Children.Add(langColumn);
-        controlsGrid.Children.Add(studioColumn);
+        Grid.SetColumn(_langColumn, 0);
+        Grid.SetColumn(_studioColumn, 1);
+        _controlsGrid.Children.Add(_langColumn);
+        _controlsGrid.Children.Add(_studioColumn);
         var root = new StackPanel { Spacing = 18 };
         root.Children.Add(headerStack);
-        root.Children.Add(controlsGrid);
+        root.Children.Add(_controlsGrid);
         return root;
     }
 
@@ -145,20 +179,18 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
 
     private Grid BuildCategoriesGrid()
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 16 };
         Grid.SetColumn(_systemCard, 0);
         Grid.SetColumn(_performanceCard, 1);
         Grid.SetColumn(_securityCard, 2);
-        grid.Children.Add(_systemCard);
-        grid.Children.Add(_performanceCard);
-        grid.Children.Add(_securityCard);
-        return grid;
+        _categoriesGrid.Children.Add(_systemCard);
+        _categoriesGrid.Children.Add(_performanceCard);
+        _categoriesGrid.Children.Add(_securityCard);
+        return _categoriesGrid;
     }
 
     private static SettingsCategoryCard CreateSystemCard(UserPreferencesStore preferences) =>
         new(
-            LucideIconKind.Monitor,
-            SettingsKeys.SectionSystem,
+            (LucideIconKind.Monitor, SettingsKeys.SectionSystem),
             new (LocaleKey, bool)[]
             {
                 (SettingsKeys.SystemAutostart, true),
@@ -170,8 +202,7 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
 
     private static SettingsCategoryCard CreatePerformanceCard(UserPreferencesStore preferences) =>
         new(
-            LucideIconKind.Activity,
-            SettingsKeys.SectionPerformance,
+            (LucideIconKind.Activity, SettingsKeys.SectionPerformance),
             new (LocaleKey, bool)[]
             {
                 (SettingsKeys.SessionHardwareAccel, true),
@@ -183,8 +214,7 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
 
     private static SettingsCategoryCard CreateSecurityCard(UserPreferencesStore preferences) =>
         new(
-            LucideIconKind.Shield,
-            SettingsKeys.SectionSecurity,
+            (LucideIconKind.Shield, SettingsKeys.SectionSecurity),
             new (LocaleKey, bool)[]
             {
                 (SettingsKeys.SecurityRequireConsent, true),

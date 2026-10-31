@@ -28,7 +28,7 @@ internal sealed class App : Avalonia.Application
                 provider.GetRequiredService<ActiveSessionController>(),
                 provider.GetRequiredService<SessionBootstrapSeeder>());
             desktop.MainWindow = window;
-            desktop.Exit += (_, _) => provider.Dispose();
+            desktop.Exit += async (_, _) => await provider.DisposeAsync().ConfigureAwait(false);
         }
 
         base.OnFrameworkInitializationCompleted();

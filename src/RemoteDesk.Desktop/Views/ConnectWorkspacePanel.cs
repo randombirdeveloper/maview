@@ -10,6 +10,7 @@ using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Theming.Composition;
 using RemoteDesk.Theming.Tokens;
+using RemoteDesk.Transport;
 
 namespace RemoteDesk.Desktop.Views;
 
@@ -17,16 +18,18 @@ internal sealed class ConnectWorkspacePanel : StackPanel
 {
     private static readonly string[] QuickTargets = ["739 104 825", "518 209 441", "309 884 112"];
     private readonly ActiveSessionController _controller;
+    private readonly UserPreferencesStore _preferences;
     private readonly HostIdentityCard _hostCard;
     private readonly LiveSessionStagePanel _liveStage;
+    private readonly Grid _topCardsGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 22, RowSpacing = 18 };
     private readonly Border _remoteCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(24), BorderThickness = new Thickness(1) };
     private readonly Border _statusBanner = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), IsVisible = false };
     private readonly TextBlock _statusBannerText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _remoteTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _remoteTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _remoteSubtitle = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _quickPeersLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _quickPeersLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _connectLabel = new() { FontSize = 15, FontWeight = FontWeight.Bold };
-    private readonly StackPanel _quickPeersRow = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly WrapPanel _quickPeersRow = new() { Orientation = Orientation.Horizontal };
     private readonly PathIcon _connectIcon;
     private readonly Button _connectBtn = new() { Padding = new Thickness(18, 12), CornerRadius = new CornerRadius(10), HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly StyledTextInput _peerInput = new(LucideIconKind.Monitor, "739 104 825");
@@ -40,6 +43,7 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(preferences);
         _controller = controller;
+        _preferences = preferences;
         _hostCard = new HostIdentityCard(controller, preferences);
         _liveStage = new LiveSessionStagePanel(controller);
         _lastSyncedHostCode = $"Mvw-{controller.CurrentPairingCode.Value}";
@@ -49,10 +53,31 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         _connectIcon = VectorIconFactory.Create(LucideIconKind.Link, 16, Brushes.White);
         _thumbnailCheck = CreateBoundCheck(preferences, CommonKeys.OptionCaptureThumbnail, true);
         _unattendedCheck = CreateBoundCheck(preferences, CommonKeys.OptionUnattended, false);
-        _connectBtn.Click += async (_, _) =>
-            await _controller.StartOutgoingWithCodeAsync(_peerInput.Text, _codeInput.Text, CancellationToken.None).ConfigureAwait(true);
+        WireConnectInputs();
         Children.Add(BuildTopCardsGrid());
         Children.Add(_liveStage);
+    }
+
+    public void ApplyResponsiveLayout(double availableWidth)
+    {
+        _liveStage.ApplyResponsiveLayout(availableWidth);
+        if (availableWidth < 760)
+        {
+            _topCardsGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            _topCardsGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
+            Grid.SetColumn(_hostCard, 0);
+            Grid.SetRow(_hostCard, 0);
+            Grid.SetColumn(_remoteCard, 0);
+            Grid.SetRow(_remoteCard, 1);
+            return;
+        }
+
+        _topCardsGrid.ColumnDefinitions = new ColumnDefinitions("*,*");
+        _topCardsGrid.RowDefinitions = new RowDefinitions("Auto");
+        Grid.SetColumn(_hostCard, 0);
+        Grid.SetRow(_hostCard, 0);
+        Grid.SetColumn(_remoteCard, 1);
+        Grid.SetRow(_remoteCard, 0);
     }
 
     public void RefreshPanel(ILocalizer localizer, ThemeDefinition theme)
@@ -60,6 +85,8 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(theme);
         SyncCodeInputIfUntouched();
+        SyncPreferenceToggles();
+        UpdateStagePlacement();
         _hostCard.SyncPasswordText();
         ApplyLocalization(localizer);
         ApplyTheme(theme);
@@ -95,6 +122,36 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         _liveStage.ApplyTheme(theme);
     }
 
+    private void WireConnectInputs()
+    {
+        _peerInput.Submitted = () => _ = StartOutgoingAsync();
+        _codeInput.Submitted = () => _ = StartOutgoingAsync();
+        _connectBtn.Click += async (_, _) => await StartOutgoingAsync().ConfigureAwait(true);
+    }
+
+    private Task<bool> StartOutgoingAsync() =>
+        _controller.StartOutgoingWithCodeAsync(_peerInput.Text, _codeInput.Text, CancellationToken.None);
+
+    private void SyncPreferenceToggles()
+    {
+        _thumbnailCheck.SetChecked(_preferences.GetFlag(CommonKeys.OptionCaptureThumbnail, true));
+        _unattendedCheck.SetChecked(_preferences.GetFlag(CommonKeys.OptionUnattended, false));
+    }
+
+    private void UpdateStagePlacement()
+    {
+        var activeFirst = _controller.ActiveSession is not null;
+        var expectedFirst = activeFirst ? (Control)_liveStage : _topCardsGrid;
+        if (Children.Count == 2 && ReferenceEquals(Children[0], expectedFirst))
+        {
+            return;
+        }
+
+        Children.Clear();
+        Children.Add(activeFirst ? _liveStage : _topCardsGrid);
+        Children.Add(activeFirst ? _topCardsGrid : _liveStage);
+    }
+
     private static StyledCheckBox CreateBoundCheck(UserPreferencesStore preferences, LocaleKey key, bool fallback) =>
         new(preferences.GetFlag(key, fallback), val => preferences.SetFlag(key, val));
 
@@ -125,10 +182,11 @@ internal sealed class ConnectWorkspacePanel : StackPanel
 
         if (_controller.ActiveSession is { } active)
         {
+            var modeKey = ResolveRouteModeKey(_controller.GetTelemetrySnapshot().RouteMode);
             var args = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["peer"] = active.Peer.Name.Value,
-                ["mode"] = localizer[CommonKeys.TransportModeDirect]
+                ["mode"] = localizer[modeKey]
             };
             _statusBannerText.Text = localizer.Format(CommonKeys.StatusConnectedBanner, args);
             StyleStatusBanner(theme, ThemeToken.Success);
@@ -138,6 +196,14 @@ internal sealed class ConnectWorkspacePanel : StackPanel
 
         _statusBanner.IsVisible = false;
     }
+
+    private static LocaleKey ResolveRouteModeKey(TransportRouteMode routeMode) =>
+        routeMode switch
+        {
+            TransportRouteMode.DirectPeerTls => CommonKeys.TransportModeDirect,
+            TransportRouteMode.SignalingRelay => CommonKeys.TransportModeRelay,
+            _ => CommonKeys.TransportModeLoopback
+        };
 
     private void StyleStatusBanner(ThemeDefinition theme, ThemeToken accentToken)
     {
@@ -150,12 +216,11 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private Grid BuildTopCardsGrid()
     {
         _remoteCard.Child = BuildRemoteStack();
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 22 };
         Grid.SetColumn(_hostCard, 0);
         Grid.SetColumn(_remoteCard, 1);
-        grid.Children.Add(_hostCard);
-        grid.Children.Add(_remoteCard);
-        return grid;
+        _topCardsGrid.Children.Add(_hostCard);
+        _topCardsGrid.Children.Add(_remoteCard);
+        return _topCardsGrid;
     }
 
     private StackPanel BuildRemoteStack()
@@ -200,6 +265,7 @@ internal sealed class ConnectWorkspacePanel : StackPanel
             {
                 Content = target,
                 Padding = new Thickness(10, 5),
+                Margin = new Thickness(0, 0, 8, 6),
                 CornerRadius = new CornerRadius(6),
                 FontSize = 12,
                 FontWeight = FontWeight.SemiBold,

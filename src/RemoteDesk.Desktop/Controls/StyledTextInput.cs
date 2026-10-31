@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RemoteDesk.Desktop.Icons;
@@ -13,7 +14,8 @@ internal sealed class StyledTextInput : StackPanel
     private readonly TextBlock _label = new()
     {
         FontSize = 12.5,
-        FontWeight = FontWeight.Bold
+        FontWeight = FontWeight.Bold,
+        TextWrapping = TextWrapping.Wrap
     };
 
     private readonly Border _inputShell = new()
@@ -43,12 +45,18 @@ internal sealed class StyledTextInput : StackPanel
         _textBox.Text = initialValue;
         _textBox.GotFocus += (_, _) => UpdateFocusState(true);
         _textBox.LostFocus += (_, _) => UpdateFocusState(false);
+        _textBox.KeyDown += OnTextBoxKeyDown;
+        _textBox.TextChanged += (_, _) => TextChanged?.Invoke(Text);
         _inputShell.Child = BuildInnerGrid();
         Children.Add(_label);
         Children.Add(_inputShell);
     }
 
     public string Text => _textBox.Text ?? string.Empty;
+
+    public Action? Submitted { get; set; }
+
+    public Action<string>? TextChanged { get; set; }
 
     public void SetText(string value) => _textBox.Text = value;
 
@@ -57,6 +65,14 @@ internal sealed class StyledTextInput : StackPanel
         _label.Text = labelText;
         _label.IsVisible = !string.IsNullOrWhiteSpace(labelText);
         _textBox.Watermark = placeholderText;
+    }
+
+    private void OnTextBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            Submitted?.Invoke();
+        }
     }
 
     public void ApplyTheme(ThemeDefinition theme)

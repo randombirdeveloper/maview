@@ -45,8 +45,10 @@ internal sealed class MainWindow : Window
         VerticalContentAlignment = VerticalAlignment.Center
     };
 
-    private readonly TextBlock _pageTitle = new() { FontSize = 23, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _pageSubtitle = new() { FontSize = 12.5 };
+    private readonly TextBlock _pageTitle = new() { FontSize = 23, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _pageSubtitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
+    private readonly StackPanel _contentStack = new() { Spacing = 20, Margin = new Thickness(30, 24) };
+    private readonly ScrollViewer _contentScroll = new();
     private readonly PathIcon _shieldBadgeIcon;
     private readonly PathIcon _paletteQuickIcon;
     private int _activeTabIndex;
@@ -70,24 +72,60 @@ internal sealed class MainWindow : Window
         _sidebar = new SidebarPanel(SwitchTab, TriggerIncomingSimulation);
         _connectPanel = new ConnectWorkspacePanel(sessionController, services.Preferences);
         _historyPanel = new SessionHistoryPanel(services, sessionController, ReconnectFromHistory);
-        _securityPanel = new SecurityWorkspacePanel(services);
+        _securityPanel = new SecurityWorkspacePanel(services, RefreshAll);
         _appearancePanel = new AppearanceWorkspacePanel(services, RefreshAll, OpenThemeStudio);
         ConfigureWindowShell();
     }
 
     private void ConfigureWindowShell()
     {
-        _services.ConsentBridge.AttachHandler((prompt, _) =>
-            _modalOverlay.RequestConsentAsync(prompt, _services.Localization));
-        _sessionController.Subscribe(OnSessionStateChanged);
+        WireServiceEvents();
         _quickPaletteBtn.Content = _paletteQuickIcon;
         _quickPaletteBtn.Click += (_, _) => OpenThemeStudio();
+        MinWidth = 760;
+        MinHeight = 560;
         Width = 1260;
         Height = 830;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Content = BuildRootShell();
+        UpdateResponsiveLayout();
         SwitchTab(0);
+        SizeChanged += (_, _) => UpdateResponsiveLayout();
         Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
+        Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    private void WireServiceEvents()
+    {
+        _services.ConsentBridge.AttachHandler((prompt, _) =>
+            _modalOverlay.RequestConsentAsync(
+                prompt,
+                _services.Localization,
+                allowed => _services.Preferences.SetFlag(CommonKeys.OptionFileTransfer, allowed)));
+        _sessionController.Subscribe(OnSessionStateChanged);
+        _services.Preferences.Subscribe(RefreshAll);
+        var localeSub = _services.Localization.Subscribe(_ => RefreshAll());
+        var themeSub = _services.ThemeService.Subscribe(_ => RefreshAll());
+        Closed += (_, _) =>
+        {
+            localeSub.Dispose();
+            themeSub.Dispose();
+        };
+    }
+
+    private void UpdateResponsiveLayout()
+    {
+        var windowWidth = Bounds.Width > 0 ? Bounds.Width : Width;
+        var compactSidebar = windowWidth < 980;
+        _sidebar.SetCompactMode(compactSidebar);
+        var sidebarWidth = compactSidebar ? 74.0 : 244.0;
+        var marginX = windowWidth < 900 ? 18.0 : 30.0;
+        _contentStack.Margin = new Thickness(marginX, 22);
+        var contentWidth = Math.Max(360.0, windowWidth - sidebarWidth - (marginX * 2));
+        _connectPanel.ApplyResponsiveLayout(contentWidth);
+        _securityPanel.ApplyResponsiveLayout(contentWidth);
+        _appearancePanel.ApplyResponsiveLayout(contentWidth);
+        _themeStudioModal.ApplyResponsiveLayout(windowWidth);
     }
 
     private async Task InitializeAsync()
@@ -117,14 +155,14 @@ internal sealed class MainWindow : Window
 
     private ScrollViewer BuildMainContentScroll()
     {
-        var stack = new StackPanel { Spacing = 20, Margin = new Thickness(30, 24) };
-        stack.Children.Add(_activeBanner);
-        stack.Children.Add(BuildTopHeaderGrid());
-        stack.Children.Add(_connectPanel);
-        stack.Children.Add(_historyPanel);
-        stack.Children.Add(_securityPanel);
-        stack.Children.Add(_appearancePanel);
-        return new ScrollViewer { Content = stack };
+        _contentStack.Children.Add(_activeBanner);
+        _contentStack.Children.Add(BuildTopHeaderGrid());
+        _contentStack.Children.Add(_connectPanel);
+        _contentStack.Children.Add(_historyPanel);
+        _contentStack.Children.Add(_securityPanel);
+        _contentStack.Children.Add(_appearancePanel);
+        _contentScroll.Content = _contentStack;
+        return _contentScroll;
     }
 
     private Grid BuildTopHeaderGrid()
@@ -132,13 +170,12 @@ internal sealed class MainWindow : Window
         var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(_pageTitle);
         titles.Children.Add(_pageSubtitle);
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
-        titleRow.Children.Add(_headerBadge);
-        titleRow.Children.Add(titles);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        Grid.SetColumn(titleRow, 0);
-        Grid.SetColumn(_quickPaletteBtn, 1);
-        grid.Children.Add(titleRow);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 14 };
+        Grid.SetColumn(_headerBadge, 0);
+        Grid.SetColumn(titles, 1);
+        Grid.SetColumn(_quickPaletteBtn, 2);
+        grid.Children.Add(_headerBadge);
+        grid.Children.Add(titles);
         grid.Children.Add(_quickPaletteBtn);
         return grid;
     }
@@ -180,6 +217,10 @@ internal sealed class MainWindow : Window
         await _historyPanel.ReloadFromDatabaseAsync().ConfigureAwait(true);
         await _securityPanel.ReloadDataAsync().ConfigureAwait(true);
         RefreshAll();
+        if (_sessionController.ActiveSession is not null)
+        {
+            _contentScroll.ScrollToHome();
+        }
     }
 
     private void RefreshAll()
@@ -194,6 +235,7 @@ internal sealed class MainWindow : Window
         Title = loc[CommonKeys.AppTitle];
         _pageTitle.Text = ResolveActiveTabTitle(loc);
         _pageSubtitle.Text = loc[CommonKeys.AppSubtitle];
+        ToolTip.SetTip(_quickPaletteBtn, loc[RemoteDesk.Localization.Keys.SettingsKeys.ThemeStudioButton]);
         _sidebar.ApplyLocalization(loc);
         _connectPanel.ApplyLocalization(loc);
         _historyPanel.ApplyLocalization(loc);

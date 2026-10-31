@@ -31,7 +31,7 @@ internal sealed class ActiveSessionBanner : Border
 
     private readonly PathIcon _shieldIcon;
     private readonly TextBlock _liveBadgeText = new() { FontSize = 11, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _peerText = new() { FontSize = 14, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _peerText = new() { FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _accessText = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
     private readonly Button _disconnectBtn = new()
     {
@@ -49,6 +49,9 @@ internal sealed class ActiveSessionBanner : Border
         _shieldIcon = VectorIconFactory.Create(LucideIconKind.Shield, 16, Brushes.White);
         _pulseBadge.Child = _liveBadgeText;
         _accessBadge.Child = _accessText;
+        _accessBadge.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        _accessBadge.PointerPressed += async (_, _) =>
+            await _controller.ToggleActiveAccessLevelAsync(CancellationToken.None).ConfigureAwait(true);
         CornerRadius = new CornerRadius(12);
         Padding = new Thickness(16, 10);
         BorderThickness = new Thickness(1.5);
@@ -97,12 +100,21 @@ internal sealed class ActiveSessionBanner : Border
         _accessText.Text = localizer[access == SessionAccessLevel.FullControl
             ? SecurityKeys.AccessFullControl
             : SecurityKeys.AccessViewOnly];
+        ToolTip.SetTip(_accessBadge, localizer[CommonKeys.LiveToggleControl]);
         _disconnectBtn.Content = localizer[CommonKeys.ActionDisconnect];
     }
 
     private Grid BuildRowGrid()
     {
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        var left = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
+            ColumnSpacing = 10,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(_shieldIcon, 0);
+        Grid.SetColumn(_pulseBadge, 1);
+        Grid.SetColumn(_peerText, 2);
         left.Children.Add(_shieldIcon);
         left.Children.Add(_pulseBadge);
         left.Children.Add(_peerText);

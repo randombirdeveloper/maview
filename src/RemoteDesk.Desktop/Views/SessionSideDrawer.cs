@@ -15,10 +15,13 @@ namespace RemoteDesk.Desktop.Views;
 internal sealed class SessionSideDrawer : Border
 {
     private readonly ActiveSessionController _controller;
-    private readonly TextBlock _chatHeader = new() { FontSize = 14, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _fileHeader = new() { FontSize = 14, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _chatHeader = new() { FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _fileHeader = new() { FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _messagesStack = new() { Spacing = 6 };
     private readonly StyledTextInput _chatInput = new(LucideIconKind.Globe, string.Empty);
+    private readonly Border _divider = new() { Height = 1, Margin = new Thickness(0, 4) };
+    private readonly StackPanel _chatSection = new() { Spacing = 10 };
+    private readonly StackPanel _fileSection = new() { Spacing = 10 };
     private readonly Button _sendChatBtn = new()
     {
         HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -46,9 +49,23 @@ internal sealed class SessionSideDrawer : Border
         CornerRadius = new CornerRadius(12);
         Padding = new Thickness(16);
         BorderThickness = new Thickness(1);
+        _chatInput.Submitted = () => _ = SendChatAsync();
         _sendChatBtn.Click += async (_, _) => await SendChatAsync().ConfigureAwait(true);
         _sendFileBtn.Click += async (_, _) => await SendFileBundleAsync().ConfigureAwait(true);
         Child = BuildDrawerStack();
+    }
+
+    public void SetStackedMode(bool isStacked)
+    {
+        Width = isStacked ? double.NaN : 310;
+        HorizontalAlignment = isStacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+    }
+
+    public void RefreshDrawer(ILocalizer localizer, ThemeDefinition theme)
+    {
+        UpdateSectionVisibility();
+        ApplyLocalization(localizer);
+        ApplyTheme(theme);
     }
 
     public void ApplyLocalization(ILocalizer localizer)
@@ -56,7 +73,7 @@ internal sealed class SessionSideDrawer : Border
         ArgumentNullException.ThrowIfNull(localizer);
         _localizer = localizer;
         _chatHeader.Text = localizer[CommonKeys.LiveChatHeader];
-        _chatInput.ConfigureText(string.Empty, localizer[CommonKeys.LiveChatPlaceholder]);
+        _chatInput.ConfigureText(_chatInput.Text, localizer[CommonKeys.LiveChatPlaceholder]);
         _sendChatBtn.Content = localizer[CommonKeys.LiveChatSend];
         _fileHeader.Text = localizer[CommonKeys.LiveFileHeader];
         _sendFileBtn.Content = localizer[CommonKeys.LiveFileSendSample];
@@ -69,6 +86,7 @@ internal sealed class SessionSideDrawer : Border
         _theme = theme;
         Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
         BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
+        _divider.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
         _chatHeader.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _fileHeader.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _fileStatusText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Success);
@@ -80,18 +98,30 @@ internal sealed class SessionSideDrawer : Border
         RebuildMessages();
     }
 
+    private void UpdateSectionVisibility()
+    {
+        var showChat = _controller.IsChatExtensionActive;
+        var showFiles = _controller.IsFileTransferAvailable;
+        _chatSection.IsVisible = showChat;
+        _fileSection.IsVisible = showFiles;
+        _divider.IsVisible = showChat && showFiles;
+        IsVisible = showChat || showFiles;
+    }
+
     private StackPanel BuildDrawerStack()
     {
         var scroll = new ScrollViewer { Height = 120, Content = _messagesStack };
+        _chatSection.Children.Add(_chatHeader);
+        _chatSection.Children.Add(scroll);
+        _chatSection.Children.Add(_chatInput);
+        _chatSection.Children.Add(_sendChatBtn);
+        _fileSection.Children.Add(_fileHeader);
+        _fileSection.Children.Add(_sendFileBtn);
+        _fileSection.Children.Add(_fileStatusText);
         var stack = new StackPanel { Spacing = 10 };
-        stack.Children.Add(_chatHeader);
-        stack.Children.Add(scroll);
-        stack.Children.Add(_chatInput);
-        stack.Children.Add(_sendChatBtn);
-        stack.Children.Add(new Border { Height = 1, Margin = new Thickness(0, 4) });
-        stack.Children.Add(_fileHeader);
-        stack.Children.Add(_sendFileBtn);
-        stack.Children.Add(_fileStatusText);
+        stack.Children.Add(_chatSection);
+        stack.Children.Add(_divider);
+        stack.Children.Add(_fileSection);
         return stack;
     }
 

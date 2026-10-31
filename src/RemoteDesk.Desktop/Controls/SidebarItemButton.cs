@@ -45,7 +45,17 @@ internal sealed class SidebarItemButton : Border
 
     public bool IsActive { get; set; }
 
-    public void SetTitle(string text) => _title.Text = text;
+    public void SetTitle(string text)
+    {
+        _title.Text = text;
+        ToolTip.SetTip(this, text);
+    }
+
+    public void SetCompactMode(bool isCompact)
+    {
+        _title.IsVisible = !isCompact;
+        Padding = isCompact ? new Thickness(10, 11) : new Thickness(12, 11);
+    }
 
     public void ApplyTheme(ThemeDefinition theme)
     {

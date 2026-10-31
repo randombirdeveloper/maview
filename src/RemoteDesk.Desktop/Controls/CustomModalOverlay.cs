@@ -16,11 +16,12 @@ internal sealed class CustomModalOverlay : Border
 {
     private readonly Border _dialogCard = new()
     {
-        Width = 500,
+        MaxWidth = 500,
+        Margin = new Thickness(24),
         CornerRadius = new CornerRadius(16),
         BorderThickness = new Thickness(1.5),
         Padding = new Thickness(26),
-        HorizontalAlignment = HorizontalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
         VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -35,7 +36,7 @@ internal sealed class CustomModalOverlay : Border
     private readonly PathIcon _headerIcon;
     private readonly PathIcon _closeIcon;
     private readonly PathIcon _acceptIcon;
-    private readonly TextBlock _titleBlock = new() { FontSize = 19, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _titleBlock = new() { FontSize = 19, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _bodyBlock = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
     private readonly StyledCheckBox _modalControlCheck = new(initialChecked: true);
     private readonly StyledCheckBox _modalTransferCheck = new(initialChecked: true);
@@ -44,6 +45,7 @@ internal sealed class CustomModalOverlay : Border
     private readonly Button _closeBtn = new() { Padding = new Thickness(8), CornerRadius = new CornerRadius(8) };
     private readonly TextBlock _acceptLabel = new() { FontWeight = FontWeight.Bold };
     private TaskCompletionSource<ConsentDecision>? _pendingConsent;
+    private Action<bool>? _onTransferPermissionDecided;
 
     public CustomModalOverlay()
     {
@@ -60,13 +62,17 @@ internal sealed class CustomModalOverlay : Border
         Child = _dialogCard;
     }
 
-    public Task<ConsentDecision> RequestConsentAsync(ConsentPrompt prompt, ILocalizer localizer)
+    public Task<ConsentDecision> RequestConsentAsync(
+        ConsentPrompt prompt,
+        ILocalizer localizer,
+        Action<bool>? onTransferPermissionDecided = null)
     {
         ArgumentNullException.ThrowIfNull(prompt);
         ArgumentNullException.ThrowIfNull(localizer);
         _pendingConsent?.TrySetResult(new ConsentDecision(false, SessionAccessLevel.None, DateTimeOffset.UtcNow));
         var tcs = new TaskCompletionSource<ConsentDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pendingConsent = tcs;
+        _onTransferPermissionDecided = onTransferPermissionDecided;
         _modalControlCheck.SetChecked(prompt.RequestedAccess == SessionAccessLevel.FullControl);
         var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["peer"] = prompt.Peer.Name.Value };
         ShowModal(localizer[CommonKeys.ModalConsentTitle], localizer.Format(SecurityKeys.ConsentPrompt, args));
@@ -94,8 +100,7 @@ internal sealed class CustomModalOverlay : Border
     public void ApplyTheme(ThemeDefinition theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        var bg = theme.GetColor(ThemeToken.Background);
-        Background = new SolidColorBrush(new Color(220, bg.Red, bg.Green, bg.Blue));
+        Background = ThemeBrushMap.ResolveTranslucent(theme, ThemeToken.Background, 220);
         _dialogCard.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
         _dialogCard.BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
         _iconBadge.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
@@ -117,6 +122,11 @@ internal sealed class CustomModalOverlay : Border
         if (pending is null)
         {
             return;
+        }
+
+        if (isGranted)
+        {
+            _onTransferPermissionDecided?.Invoke(_modalTransferCheck.IsChecked);
         }
 
         var access = !isGranted

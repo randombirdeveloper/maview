@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-10-31 |
-| Last commit | 541133b |
+| Last commit | 03843ff |
 
 ## 2. Module Map
 
@@ -42,7 +42,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
-| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
+| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, SessionTransportCoordinator, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
 | backend | Signaling and relay in Go | Server, PeerRegistry, PairingStore, Hub, CiphertextRelay | implemented |
 
 ## 3. Architecture Decisions
@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | fix | Copy local .NET 10 host and shared runtime into build/ so RemoteDesk.Desktop.exe launches GUI without system-wide .NET 10 | RemoteDesk.Desktop |
+| 2026-10-31 | pending | feat | Fix responsive layouts, live session promotion, pairing/reconnect/consent bugs, P2P transport wiring, session search, and trusted peer revocation | RemoteDesk.Desktop, RemoteDesk.Security, RemoteDesk.Capture, RemoteDesk.Domain.Tests, backend/ |
+| 2026-10-31 | 03843ff | fix | Copy local .NET 10 host and shared runtime into build/ so RemoteDesk.Desktop.exe launches GUI without system-wide .NET 10 | RemoteDesk.Desktop |
 | 2026-10-31 | a2ca579 | fix | Fix locale directory resolution when extension locales exist in output dir and preserve self-contained runtimeconfig in build/ | RemoteDesk.Desktop |
 | 2026-10-31 | 541133b | feat | Wire pairing code validation, configurable passwordless policy, framed transport, live telemetry, and connection status banners into desktop shell | RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 7777792 | feat | Add Go 1.25 signaling and ciphertext relay backend with distroless Dockerfile and dev Compose | backend/, docker/compose.dev.yml |

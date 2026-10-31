@@ -16,6 +16,8 @@ public sealed class UnattendedAccessPolicy
 
     public bool AllowTrustedPasswordless { get; private set; } = true;
 
+    public bool RequireInteractiveConsent { get; private set; } = true;
+
     public void Enable(SessionAccessLevel accessLevel)
     {
         if (accessLevel == SessionAccessLevel.None)
@@ -31,11 +33,25 @@ public sealed class UnattendedAccessPolicy
 
     public void ApprovePeer(PeerId peerId) => _approvedPeers.Add(peerId);
 
+    public void RevokePeer(PeerId peerId) => _approvedPeers.Remove(peerId);
+
     public bool IsTrustedPeer(PeerId peerId) => _approvedPeers.Contains(peerId);
 
-    public bool CanAutoApprove(PeerId peerId) => IsEnabled && _approvedPeers.Contains(peerId);
+    public bool CanAutoApprove(PeerId peerId) =>
+        !RequireInteractiveConsent || (IsEnabled && _approvedPeers.Contains(peerId));
 
     public void SetLocalPeerId(PeerId localPeerId) => LocalPeerId = localPeerId;
+
+    public void ConfigureConsentPolicy(bool requireInteractiveConsent, SessionAccessLevel defaultAccessLevel)
+    {
+        if (defaultAccessLevel == SessionAccessLevel.None)
+        {
+            throw new ArgumentException("Default access level cannot be None.", nameof(defaultAccessLevel));
+        }
+
+        RequireInteractiveConsent = requireInteractiveConsent;
+        DefaultAccessLevel = defaultAccessLevel;
+    }
 
     public void ConfigurePairingPolicy(bool requirePairingCode, bool allowTrustedPasswordless)
     {

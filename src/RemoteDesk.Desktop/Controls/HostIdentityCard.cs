@@ -16,15 +16,16 @@ internal sealed class HostIdentityCard : Border
 {
     private const string LocalMaviewId = "482 910 337";
     private readonly ActiveSessionController _controller;
+    private readonly UserPreferencesStore _preferences;
     private readonly Border _idBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12), BorderThickness = new Thickness(1.5) };
     private readonly Border _codeBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12), BorderThickness = new Thickness(1.5) };
-    private readonly TextBlock _hostTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _hostTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _hostSubtitle = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _peerIdLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _peerIdValue = new() { Text = LocalMaviewId, FontSize = 26, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _peerIdValue = new() { Text = LocalMaviewId, FontSize = 24, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _codeLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _codeValue = new() { FontSize = 22, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _codeExpiresText = new() { FontSize = 11 };
+    private readonly TextBlock _codeValue = new() { FontSize = 21, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _codeExpiresText = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _copyIdLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _revealLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
     private readonly PathIcon _copyIdIcon;
@@ -45,11 +46,12 @@ internal sealed class HostIdentityCard : Border
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(preferences);
         _controller = controller;
+        _preferences = preferences;
         CornerRadius = new CornerRadius(16);
         Padding = new Thickness(24);
         BorderThickness = new Thickness(1);
         _copyIdIcon = VectorIconFactory.Create(LucideIconKind.Copy, 14, Brushes.White);
-        _eyeIcon = VectorIconFactory.Create(LucideIconKind.Eye, 14, Brushes.White);
+        _eyeIcon = VectorIconFactory.Create(LucideIconKind.EyeOff, 14, Brushes.White);
         _refreshIcon = VectorIconFactory.Create(LucideIconKind.Refresh, 14, Brushes.White);
         _fullControlCheck = CreateBoundCheck(preferences, CommonKeys.OptionFullControl, true);
         _fileTransferCheck = CreateBoundCheck(preferences, CommonKeys.OptionFileTransfer, true);
@@ -63,6 +65,13 @@ internal sealed class HostIdentityCard : Border
     {
         var formatted = $"Mvw-{_controller.CurrentPairingCode.Value}";
         _codeValue.Text = _isPasswordVisible ? formatted : "••••••••••";
+        _eyeIcon.Data = VectorIconFactory.Create(
+            _isPasswordVisible ? LucideIconKind.EyeOff : LucideIconKind.Eye,
+            14,
+            Brushes.White).Data;
+        _fullControlCheck.SetChecked(_preferences.GetFlag(CommonKeys.OptionFullControl, true));
+        _fileTransferCheck.SetChecked(_preferences.GetFlag(CommonKeys.OptionFileTransfer, true));
+        _clipboardCheck.SetChecked(_preferences.GetFlag(CommonKeys.OptionClipboardSync, true));
     }
 
     public void ApplyLocalization(ILocalizer localizer)
@@ -76,6 +85,7 @@ internal sealed class HostIdentityCard : Border
         _codeExpiresText.Text = localizer[CommonKeys.HostCodeExpires];
         _copyIdLabel.Text = localizer[_idCopied ? CommonKeys.HostCopied : CommonKeys.HostCopy];
         _revealLabel.Text = localizer[_isPasswordVisible ? CommonKeys.HostHidePassword : CommonKeys.HostShowPassword];
+        ToolTip.SetTip(_refreshBtn, localizer[CommonKeys.HostRegenerate]);
         _fullControlCheck.SetLabel(localizer[CommonKeys.OptionFullControl]);
         _fileTransferCheck.SetLabel(localizer[CommonKeys.OptionFileTransfer]);
         _clipboardCheck.SetLabel(localizer[CommonKeys.OptionClipboardSync]);
@@ -134,7 +144,7 @@ internal sealed class HostIdentityCard : Border
         var left = new StackPanel { Spacing = 4 };
         left.Children.Add(_peerIdLabel);
         left.Children.Add(_peerIdValue);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
         Grid.SetColumn(left, 0);
         Grid.SetColumn(_copyIdBtn, 1);
         grid.Children.Add(left);
@@ -151,7 +161,7 @@ internal sealed class HostIdentityCard : Border
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(_revealBtn);
         actions.Children.Add(_refreshBtn);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
         Grid.SetColumn(left, 0);
         Grid.SetColumn(actions, 1);
         grid.Children.Add(left);

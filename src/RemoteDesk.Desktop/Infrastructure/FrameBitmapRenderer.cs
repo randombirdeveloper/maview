@@ -22,7 +22,13 @@ internal static class FrameBitmapRenderer
             PixelFormat.Bgra8888,
             AlphaFormat.Opaque);
 
-    public static void CopyFrameToBitmap(ReadOnlySpan<byte> bgraFrame, WriteableBitmap target)
+    public static void CopyFrameToBitmap(ReadOnlySpan<byte> bgraFrame, WriteableBitmap target) =>
+        CopyFrameWithCursorToBitmap(bgraFrame, target, (-1, -1));
+
+    public static void CopyFrameWithCursorToBitmap(
+        ReadOnlySpan<byte> bgraFrame,
+        WriteableBitmap target,
+        (int X, int Y) cursor)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (bgraFrame.Length < FrameByteCount)
@@ -34,6 +40,7 @@ internal static class FrameBitmapRenderer
         try
         {
             bgraFrame[..FrameByteCount].CopyTo(rented);
+            DrawCursorIfActive(rented.AsSpan(0, FrameByteCount), cursor.X, cursor.Y);
             using var fb = target.Lock();
             Marshal.Copy(rented, 0, fb.Address, FrameByteCount);
         }
@@ -41,6 +48,37 @@ internal static class FrameBitmapRenderer
         {
             ArrayPool<byte>.Shared.Return(rented);
         }
+    }
+
+    private static void DrawCursorIfActive(Span<byte> buffer, int cx, int cy)
+    {
+        if (cx < 0 || cy < 0)
+        {
+            return;
+        }
+
+        for (var dy = -5; dy <= 5; dy++)
+        {
+            for (var dx = -5; dx <= 5; dx++)
+            {
+                StampCursorPixel(buffer, cx + dx, cy + dy, (dx * dx) + (dy * dy));
+            }
+        }
+    }
+
+    private static void StampCursorPixel(Span<byte> buffer, int x, int y, int distSq)
+    {
+        if (x < 0 || x >= Width || y < 0 || y >= Height || distSq > 25)
+        {
+            return;
+        }
+
+        var offset = ((y * Width) + x) * SimulatedDesktopFrameSource.BytesPerPixel;
+        var val = distSq <= 9 ? (byte)255 : (byte)40;
+        buffer[offset] = val;
+        buffer[offset + 1] = 255;
+        buffer[offset + 2] = val;
+        buffer[offset + 3] = 255;
     }
 
     public static WriteableBitmap CreateFromThumbnail(ThumbnailReadResult readResult)

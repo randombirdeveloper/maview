@@ -37,9 +37,10 @@ internal sealed class SidebarPanel : Border
 
     private readonly PathIcon _brandIcon;
     private readonly PathIcon _modalBtnIcon;
+    private readonly StackPanel _brandTextCol = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _brandTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold };
     private readonly TextBlock _brandSubtitle = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _statusText = new() { FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _statusText = new() { FontSize = 11.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _modalBtnLabel = new() { FontSize = 13, FontWeight = FontWeight.Bold };
     private readonly Button _previewModalBtn = new()
     {
@@ -49,6 +50,7 @@ internal sealed class SidebarPanel : Border
     };
 
     private readonly List<SidebarItemButton> _navItems = [];
+    private bool _isCompact;
 
     public SidebarPanel(Action<int> onNavigate, Action onSimulateIncoming)
     {
@@ -74,20 +76,41 @@ internal sealed class SidebarPanel : Border
         }
     }
 
-    public void ApplyLocalization(ILocalizer localizer)
+    public void SetCompactMode(bool isCompact)
+    {
+        if (_isCompact == isCompact)
+        {
+            return;
+        }
+
+        _isCompact = isCompact;
+        Width = isCompact ? 78 : 268;
+        Padding = isCompact ? new Thickness(12, 18) : new Thickness(18, 22);
+        _brandTextCol.IsVisible = !isCompact;
+        _statusText.IsVisible = !isCompact;
+        _modalBtnLabel.IsVisible = !isCompact;
+        foreach (var item in _navItems)
+        {
+            item.SetCompactMode(isCompact);
+        }
+    }
+
+    public void ApplyLocalization(ILocalizer localizer, bool isSessionActive = false)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         _brandTitle.Text = localizer[CommonKeys.AppTitle];
         _brandSubtitle.Text = localizer[CommonKeys.AppSubtitle];
-        _statusText.Text = localizer[CommonKeys.StatusOnline];
+        _statusText.Text = localizer[isSessionActive ? CommonKeys.StatusSessionActive : CommonKeys.StatusOnline];
+        ToolTip.SetTip(_statusPill, localizer[CommonKeys.StatusReady]);
         _navItems[0].SetTitle(localizer[CommonKeys.NavConnect]);
         _navItems[1].SetTitle(localizer[CommonKeys.NavSessions]);
         _navItems[2].SetTitle(localizer[CommonKeys.NavSecurity]);
         _navItems[3].SetTitle(localizer[CommonKeys.NavSettings]);
         _modalBtnLabel.Text = localizer[CommonKeys.ModalPreviewButton];
+        ToolTip.SetTip(_previewModalBtn, localizer[CommonKeys.ModalPreviewButton]);
     }
 
-    public void ApplyTheme(ThemeDefinition theme)
+    public void ApplyTheme(ThemeDefinition theme, bool isSessionActive = false)
     {
         ArgumentNullException.ThrowIfNull(theme);
         Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
@@ -97,9 +120,9 @@ internal sealed class SidebarPanel : Border
         _brandTitle.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _brandSubtitle.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary);
         _statusPill.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
-        _statusPill.BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
-        _statusDot.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Success);
-        _statusText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary);
+        _statusPill.BorderBrush = ThemeBrushMap.Resolve(theme, isSessionActive ? ThemeToken.SessionActiveIndicator : ThemeToken.Border);
+        _statusDot.Background = ThemeBrushMap.Resolve(theme, isSessionActive ? ThemeToken.SessionActiveIndicator : ThemeToken.Success);
+        _statusText.Foreground = ThemeBrushMap.Resolve(theme, isSessionActive ? ThemeToken.TextPrimary : ThemeToken.TextSecondary);
         StyleNavAndFooter(theme);
     }
 
@@ -115,9 +138,16 @@ internal sealed class SidebarPanel : Border
         _modalBtnLabel.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
     }
 
-    private StackPanel BuildStatusRow()
+    private Grid BuildStatusRow()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 8,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(_statusDot, 0);
+        Grid.SetColumn(_statusText, 1);
         row.Children.Add(_statusDot);
         row.Children.Add(_statusText);
         return row;
@@ -159,9 +189,8 @@ internal sealed class SidebarPanel : Border
 
     private Grid BuildBrandRow()
     {
-        var textCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        textCol.Children.Add(_brandTitle);
-        textCol.Children.Add(_brandSubtitle);
+        _brandTextCol.Children.Add(_brandTitle);
+        _brandTextCol.Children.Add(_brandSubtitle);
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
@@ -169,9 +198,9 @@ internal sealed class SidebarPanel : Border
             Margin = new Thickness(2, 0, 2, 10)
         };
         Grid.SetColumn(_brandBadge, 0);
-        Grid.SetColumn(textCol, 1);
+        Grid.SetColumn(_brandTextCol, 1);
         grid.Children.Add(_brandBadge);
-        grid.Children.Add(textCol);
+        grid.Children.Add(_brandTextCol);
         return grid;
     }
 }

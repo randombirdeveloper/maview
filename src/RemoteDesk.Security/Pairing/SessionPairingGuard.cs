@@ -23,8 +23,7 @@ public sealed class SessionPairingGuard(
     public async Task ValidatePairingAsync(StartSessionRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var requiresCode = policy.RequiresPairingCodeFor(request.Peer.Id);
-        if (!requiresCode && string.IsNullOrWhiteSpace(request.PairingCode))
+        if (!policy.RequiresPairingCodeFor(request.Peer.Id))
         {
             return;
         }

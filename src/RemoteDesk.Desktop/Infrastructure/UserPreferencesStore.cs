@@ -11,6 +11,7 @@ internal sealed class UserPreferencesStore
     private readonly UnattendedAccessPolicy _unattendedPolicy;
     private readonly Dictionary<string, bool> _flags = new(StringComparer.Ordinal);
     private readonly HashSet<string> _trustedPeers = new(StringComparer.Ordinal);
+    private readonly List<Action> _listeners = [];
 
     public UserPreferencesStore(string filePath, UnattendedAccessPolicy unattendedPolicy)
     {
@@ -25,14 +26,22 @@ internal sealed class UserPreferencesStore
 
     public IReadOnlyCollection<string> TrustedPeers => _trustedPeers;
 
+    public void Subscribe(Action onChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onChanged);
+        _listeners.Add(onChanged);
+    }
+
     public bool GetFlag(LocaleKey key, bool fallback = true) =>
         _flags.TryGetValue(key.Value, out var value) ? value : fallback;
 
     public void SetFlag(LocaleKey key, bool value)
     {
         _flags[key.Value] = value;
+        SyncLinkedThumbnailFlags(key, value);
         SyncUnattendedPolicy();
         SaveToDisk();
+        NotifyListeners();
     }
 
     public void ApprovePeer(string peerIdText)
@@ -47,12 +56,48 @@ internal sealed class UserPreferencesStore
         _unattendedPolicy.ApprovePeer(new PeerId(normalized));
         SyncUnattendedPolicy();
         SaveToDisk();
+        NotifyListeners();
+    }
+
+    public void RevokePeer(string peerIdText)
+    {
+        if (string.IsNullOrWhiteSpace(peerIdText))
+        {
+            return;
+        }
+
+        var normalized = NormalizePeerId(peerIdText);
+        _trustedPeers.Remove(normalized);
+        _unattendedPolicy.RevokePeer(new PeerId(normalized));
+        SyncUnattendedPolicy();
+        SaveToDisk();
+        NotifyListeners();
     }
 
     public static string NormalizePeerId(string raw)
     {
         var trimmed = raw.Trim();
         return string.IsNullOrEmpty(trimmed) ? "739 104 825" : trimmed;
+    }
+
+    private void SyncLinkedThumbnailFlags(LocaleKey key, bool value)
+    {
+        if (key == CommonKeys.OptionCaptureThumbnail)
+        {
+            _flags[SettingsKeys.ThumbnailsEnabled.Value] = value;
+        }
+        else if (key == SettingsKeys.ThumbnailsEnabled)
+        {
+            _flags[CommonKeys.OptionCaptureThumbnail.Value] = value;
+        }
+    }
+
+    private void NotifyListeners()
+    {
+        foreach (var listener in _listeners)
+        {
+            listener();
+        }
     }
 
     private void SeedDefaultFlags()
@@ -86,17 +131,16 @@ internal sealed class UserPreferencesStore
             _unattendedPolicy.ApprovePeer(new PeerId(peer));
         }
 
+        var access = GetFlag(CommonKeys.OptionFullControl, true)
+            ? SessionAccessLevel.FullControl
+            : SessionAccessLevel.ViewOnly;
+        _unattendedPolicy.ConfigureConsentPolicy(GetFlag(SettingsKeys.SecurityRequireConsent, true), access);
         _unattendedPolicy.ConfigurePairingPolicy(
             GetFlag(SettingsKeys.SecurityRequirePairingCode, true),
             GetFlag(SettingsKeys.SecurityTrustedPasswordless, true));
 
-        var allowUnattended = GetFlag(CommonKeys.OptionUnattended, false) ||
-                              !GetFlag(SettingsKeys.SecurityRequireConsent, true);
-        if (allowUnattended)
+        if (GetFlag(CommonKeys.OptionUnattended, false) || !GetFlag(SettingsKeys.SecurityRequireConsent, true))
         {
-            var access = GetFlag(CommonKeys.OptionFullControl, true)
-                ? SessionAccessLevel.FullControl
-                : SessionAccessLevel.ViewOnly;
             _unattendedPolicy.Enable(access);
             return;
         }

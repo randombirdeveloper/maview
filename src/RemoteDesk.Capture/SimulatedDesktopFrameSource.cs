@@ -51,7 +51,7 @@ public sealed class SimulatedDesktopFrameSource(FramePool framePool) : IFrameSou
     {
         if (pos.Y >= DefaultHeight - 18)
         {
-            SetBgra(pixel, 28, 30, 36);
+            RenderTaskbarPixel(pixel, pos.X, accent);
             return;
         }
 
@@ -61,33 +61,52 @@ public sealed class SimulatedDesktopFrameSource(FramePool framePool) : IFrameSou
             return;
         }
 
-        var grad = (byte)(18 + ((pos.Y * 24) / DefaultHeight));
-        SetBgra(pixel, (byte)(grad + (accent.B / 8)), (byte)(grad + (accent.G / 10)), (byte)(grad + (accent.R / 8)));
+        var grad = (byte)(34 + ((pos.Y * 38) / DefaultHeight));
+        SetBgra(pixel, (byte)(grad + (accent.B / 5)), (byte)(grad + (accent.G / 6)), (byte)(grad + (accent.R / 5)));
+    }
+
+    private static void RenderTaskbarPixel(Span<byte> pixel, int x, (byte R, byte G, byte B) accent)
+    {
+        if (x is >= 8 and <= 32)
+        {
+            SetBgra(pixel, accent.B, accent.G, accent.R);
+            return;
+        }
+
+        SetBgra(pixel, 24, 26, 32);
     }
 
     private static bool IsInsideWindowCard(int x, int y) =>
-        x is >= 28 and <= 292 && y is >= 20 and <= 144;
+        x is >= 22 and <= 298 && y is >= 16 and <= 150;
 
     private static void RenderWindowPixel(
         Span<byte> pixel,
         (int X, int Y, int Tick) pos,
         (byte R, byte G, byte B) accent)
     {
-        if (pos.Y <= 36)
+        if (pos.Y <= 34)
         {
             SetBgra(pixel, accent.B, accent.G, accent.R);
             return;
         }
 
-        var waveX = (pos.X + (pos.Tick * 4)) % 64;
-        var isPulseBar = pos.Y is >= 78 and <= 96 && waveX < 28;
+        if (pos.X <= 74)
+        {
+            SetBgra(pixel, 38, 41, 48);
+            return;
+        }
+
+        var waveX = (pos.X + (pos.Tick * 5)) % 56;
+        var isPulseBar = (pos.Y is >= 54 and <= 72 && waveX < 32) ||
+                         (pos.Y is >= 88 and <= 104 && ((pos.X + (pos.Tick * 3)) % 48) < 24) ||
+                         (pos.Y is >= 118 and <= 132 && pos.X is >= 90 and <= 270);
         if (isPulseBar)
         {
             SetBgra(pixel, accent.B, accent.G, accent.R);
             return;
         }
 
-        SetBgra(pixel, 46, 49, 56);
+        SetBgra(pixel, 54, 58, 68);
     }
 
     private static void SetBgra(Span<byte> pixel, byte b, byte g, byte r)

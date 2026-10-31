@@ -20,12 +20,13 @@ internal sealed class SessionHistoryPanel : Border
     private readonly DesktopAppServices _services;
     private readonly ActiveSessionController _controller;
     private readonly Action<SessionRecord> _onReconnect;
-    private readonly TextBlock _headerTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _headerTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 12, 4) };
     private readonly TextBlock _countText = new() { FontSize = 12, FontWeight = FontWeight.Bold };
-    private readonly Border _countBadge = new() { CornerRadius = new CornerRadius(6), Padding = new Thickness(9, 4), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _countBadge = new() { CornerRadius = new CornerRadius(6), Padding = new Thickness(9, 4), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 4) };
     private readonly Button _sweepBtn = new() { Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(8) };
     private readonly Button _refreshBtn = new() { Padding = new Thickness(10, 7), CornerRadius = new CornerRadius(8) };
     private readonly PathIcon _refreshIcon;
+    private readonly StyledTextInput _searchInput = new(LucideIconKind.Monitor, string.Empty);
     private readonly StackPanel _rowsPanel = new() { Spacing = 10 };
     private readonly Dictionary<SessionId, (SessionRecord Record, ThumbnailReadResult Thumbnail)> _recordsById = [];
     private List<SessionId> _orderedIds = [];
@@ -49,10 +50,12 @@ internal sealed class SessionHistoryPanel : Border
         CornerRadius = new CornerRadius(16);
         Padding = new Thickness(24);
         BorderThickness = new Thickness(1);
+        _searchInput.TextChanged = _ => RebuildRows();
         _sweepBtn.Click += async (_, _) => await SweepExpiredSessionsAsync().ConfigureAwait(true);
         _refreshBtn.Click += async (_, _) => await ReloadFromDatabaseAsync().ConfigureAwait(true);
         var root = new StackPanel { Spacing = 16 };
         root.Children.Add(BuildHeaderGrid());
+        root.Children.Add(_searchInput);
         root.Children.Add(_rowsPanel);
         Child = root;
     }
@@ -78,7 +81,8 @@ internal sealed class SessionHistoryPanel : Border
         _localizer = localizer;
         _headerTitle.Text = localizer[SessionKeys.ListTitle];
         _sweepBtn.Content = localizer[SessionKeys.SweepExpiredAction];
-        UpdateCountBadge(localizer);
+        _searchInput.ConfigureText(string.Empty, localizer[SessionKeys.SearchPlaceholder]);
+        ToolTip.SetTip(_refreshBtn, localizer[SecurityKeys.AuditRefreshAction]);
         RebuildRows();
     }
 
@@ -95,12 +99,13 @@ internal sealed class SessionHistoryPanel : Border
         _sweepBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _refreshBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
         _refreshIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
+        _searchInput.ApplyTheme(theme);
         RebuildRows();
     }
 
     private Grid BuildHeaderGrid()
     {
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        var left = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         left.Children.Add(_headerTitle);
         left.Children.Add(_countBadge);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
@@ -114,11 +119,27 @@ internal sealed class SessionHistoryPanel : Border
         return grid;
     }
 
-    private void UpdateCountBadge(ILocalizer localizer)
+    private void UpdateCountBadge(ILocalizer localizer, int count)
     {
-        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["count"] = _orderedIds.Count };
+        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["count"] = count };
         _countText.Text = localizer.Format(SessionKeys.Count, args);
     }
+
+    private List<SessionId> GetFilteredIds()
+    {
+        var query = _searchInput.Text.Trim();
+        if (string.IsNullOrEmpty(query))
+        {
+            return _orderedIds;
+        }
+
+        return _orderedIds.Where(id => MatchesFilter(id, query)).ToList();
+    }
+
+    private bool MatchesFilter(SessionId id, string query) =>
+        _recordsById.TryGetValue(id, out var entry) &&
+        (entry.Record.Peer.Name.Value.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+         entry.Record.Peer.Id.Value.Contains(query, StringComparison.OrdinalIgnoreCase));
 
     private void RebuildRows()
     {
@@ -127,9 +148,10 @@ internal sealed class SessionHistoryPanel : Border
             return;
         }
 
-        UpdateCountBadge(_localizer);
+        var visibleIds = GetFilteredIds();
+        UpdateCountBadge(_localizer, visibleIds.Count);
         _rowsPanel.Children.Clear();
-        if (_orderedIds.Count == 0)
+        if (visibleIds.Count == 0)
         {
             _rowsPanel.Children.Add(new TextBlock
             {
@@ -139,15 +161,14 @@ internal sealed class SessionHistoryPanel : Border
             return;
         }
 
-        foreach (var id in _orderedIds)
+        foreach (var id in visibleIds)
         {
             if (_recordsById.TryGetValue(id, out var entry))
             {
-                var card = new SessionHistoryRowCard(
+                _rowsPanel.Children.Add(new SessionHistoryRowCard(
                     entry.Record,
                     entry.Thumbnail,
-                    (_services, _theme, _onReconnect, DeleteBySessionId));
-                _rowsPanel.Children.Add(card);
+                    (_services, _theme, _onReconnect, DeleteBySessionId)));
             }
         }
     }
