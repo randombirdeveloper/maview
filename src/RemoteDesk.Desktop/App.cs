@@ -74,13 +74,13 @@ internal sealed class App : Avalonia.Application
     private static string ResolveLocalesDirectory()
     {
         var local = Path.Combine(AppContext.BaseDirectory, "locales");
-        if (Directory.Exists(local))
+        if (File.Exists(Path.Combine(local, "en", "meta.json")))
         {
             return local;
         }
 
         var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null && !Directory.Exists(Path.Combine(current.FullName, "locales")))
+        while (current is not null && !File.Exists(Path.Combine(current.FullName, "locales", "en", "meta.json")))
         {
             current = current.Parent;
         }

@@ -163,7 +163,9 @@ internal sealed class LanguageDropdownControl : StackPanel
             }
         }
 
-        return _localization.AvailableLanguages[0];
+        return _localization.AvailableLanguages.Count > 0
+            ? _localization.AvailableLanguages[0]
+            : new LocaleMetadata("en", "English", TextDirection.LeftToRight);
     }
 
     private void OnTriggerPressed(object? sender, PointerPressedEventArgs e)

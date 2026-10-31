@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <WarningsNotAsErrors>MSB3026</WarningsNotAsErrors>
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\RemoteDesk.Application\RemoteDesk.Application.csproj" />
@@ -33,11 +34,13 @@
   </Target>
   <Target Name="CopyToRootBuildFolder" AfterTargets="Build">
     <ItemGroup>
-      <DesktopBuildOutput Include="$(TargetDir)**\*.*" />
+      <DesktopBuildOutput Include="$(TargetDir)**\*.*" Exclude="$(TargetDir)*.runtimeconfig.json" Condition="Exists('$(MSBuildThisFileDirectory)..\..\build\hostfxr.dll')" />
+      <DesktopBuildOutput Include="$(TargetDir)**\*.*" Condition="!Exists('$(MSBuildThisFileDirectory)..\..\build\hostfxr.dll')" />
       <LocaleAssets Include="$(MSBuildThisFileDirectory)..\..\locales\**\*.*" />
       <ChatExtAssets Include="$(MSBuildThisFileDirectory)..\..\extensions\RemoteDesk.Extension.Chat\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
       <FileExtAssets Include="$(MSBuildThisFileDirectory)..\..\extensions\RemoteDesk.Extension.FileTransfer\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
     </ItemGroup>
+    <Copy SourceFiles="@(LocaleAssets)" DestinationFolder="$(TargetDir)locales\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DesktopBuildOutput)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LocaleAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\locales\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ChatExtAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\extensions\RemoteDesk.Extension.Chat\%(RecursiveDir)" SkipUnchangedFiles="true" />
