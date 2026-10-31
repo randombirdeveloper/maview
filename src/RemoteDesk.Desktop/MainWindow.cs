@@ -25,24 +25,16 @@ internal sealed class MainWindow : Window
     private readonly ThemeStudioModal _themeStudioModal;
     private readonly Button _quickPaletteBtn = new()
     {
-        CornerRadius = new CornerRadius(20),
-        Padding = new Thickness(14, 7)
-    };
-
-    private readonly Border _statusBadge = new()
-    {
-        CornerRadius = new CornerRadius(20),
-        Padding = new Thickness(12, 6),
-        BorderThickness = new Thickness(1),
-        VerticalAlignment = VerticalAlignment.Center
+        Width = 40,
+        Height = 40,
+        CornerRadius = new CornerRadius(12),
+        Padding = new Thickness(0),
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center
     };
 
     private readonly TextBlock _pageTitle = new() { FontSize = 24, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _statusText = new() { FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _quickPaletteText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _quickPaletteDot = new() { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center };
     private readonly PathIcon _shieldBadgeIcon;
-    private readonly PathIcon _activityIcon;
     private readonly PathIcon _paletteQuickIcon;
 
     public MainWindow(ILocalizationService localization, IThemeService themeService)
@@ -52,29 +44,19 @@ internal sealed class MainWindow : Window
         _localization = localization;
         _themeService = themeService;
         _shieldBadgeIcon = VectorIconFactory.Create(LucideIconKind.Lock, 20, Brushes.White);
-        _activityIcon = VectorIconFactory.Create(LucideIconKind.Activity, 14, Brushes.White);
-        _paletteQuickIcon = VectorIconFactory.Create(LucideIconKind.Palette, 15, Brushes.White);
+        _paletteQuickIcon = VectorIconFactory.Create(LucideIconKind.Palette, 19, Brushes.White);
         _themeStudioModal = new ThemeStudioModal(localization, themeService, RefreshAll);
         _sidebar = new SidebarPanel(SwitchTab, ShowConsentPreviewModal);
         _connectPanel = new ConnectWorkspacePanel(ShowOutgoingConnectionModal);
         _historyPanel = new SessionHistoryPanel(ShowOutgoingConnectionModal);
         _appearancePanel = new AppearanceWorkspacePanel(localization, themeService, RefreshAll, OpenThemeStudio);
-        ConfigureQuickPaletteButton();
+        _quickPaletteBtn.Content = _paletteQuickIcon;
+        _quickPaletteBtn.Click += (_, _) => OpenThemeStudio();
         Width = 1220;
         Height = 800;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Content = BuildRootShell();
         RefreshAll();
-    }
-
-    private void ConfigureQuickPaletteButton()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(_paletteQuickIcon);
-        row.Children.Add(_quickPaletteText);
-        row.Children.Add(_quickPaletteDot);
-        _quickPaletteBtn.Content = row;
-        _quickPaletteBtn.Click += (_, _) => OpenThemeStudio();
     }
 
     private void OpenThemeStudio() => _themeStudioModal.ShowStudio();
@@ -109,18 +91,11 @@ internal sealed class MainWindow : Window
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
         titleRow.Children.Add(_shieldBadgeIcon);
         titleRow.Children.Add(_pageTitle);
-        var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        statusRow.Children.Add(_activityIcon);
-        statusRow.Children.Add(_statusText);
-        _statusBadge.Child = statusRow;
-        var actionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        actionsRow.Children.Add(_quickPaletteBtn);
-        actionsRow.Children.Add(_statusBadge);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         Grid.SetColumn(titleRow, 0);
-        Grid.SetColumn(actionsRow, 1);
+        Grid.SetColumn(_quickPaletteBtn, 1);
         grid.Children.Add(titleRow);
-        grid.Children.Add(actionsRow);
+        grid.Children.Add(_quickPaletteBtn);
         return grid;
     }
 
@@ -159,8 +134,6 @@ internal sealed class MainWindow : Window
     {
         Title = _localization[CommonKeys.AppTitle];
         _pageTitle.Text = _localization[CommonKeys.AppSubtitle];
-        _statusText.Text = _localization[CommonKeys.StatusOnline];
-        _quickPaletteText.Text = _localization[SettingsKeys.ThemeStudioButton];
         _sidebar.ApplyLocalization(_localization);
         _connectPanel.ApplyLocalization(_localization);
         _historyPanel.ApplyLocalization(_localization);
@@ -187,11 +160,5 @@ internal sealed class MainWindow : Window
         _pageTitle.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _quickPaletteBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
         _paletteQuickIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _quickPaletteText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
-        _quickPaletteDot.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _statusBadge.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
-        _statusBadge.BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _activityIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _statusText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
     }
 }

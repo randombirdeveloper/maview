@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | c72ca15 |
+| Last commit | ecdd52c |
 
 ## 2. Module Map
 
@@ -83,7 +83,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Add flag-based language dropdown, live Color Palette Studio modal, and categorized system/performance/security settings | RemoteDesk.Desktop, RemoteDesk.Theming, RemoteDesk.Localization, locales/, RemoteDesk.Theming.Tests |
+| 2026-10-31 | pending | feat | Replace studio button text with icon-only palette button and remove top header TLS status badge | RemoteDesk.Desktop |
+| 2026-10-31 | ecdd52c | feat | Add flag-based language dropdown, live Color Palette Studio modal, and categorized system/performance/security settings | RemoteDesk.Desktop, RemoteDesk.Theming, RemoteDesk.Localization, locales/, RemoteDesk.Theming.Tests |
 | 2026-10-31 | c72ca15 | feat | Rebrand application to Maview and add identity card with copyable ID, show/hide password, and interactive session history | RemoteDesk.Desktop, RemoteDesk.Localization, locales/ |
 | 2026-10-31 | 5a37698 | feat | Add sleek sidebar navigation, Lucide SVG vector icons, custom modal overlay, styled checkboxes, and text inputs | RemoteDesk.Desktop, RemoteDesk.Localization, locales/ |
 | 2026-10-31 | d2a5fa8 | feat | Add runnable WinExe desktop shell and automatic output copy to root build/ folder | RemoteDesk.Desktop, Directory.Packages.props, .gitignore, RemoteDesk.Architecture.Tests |

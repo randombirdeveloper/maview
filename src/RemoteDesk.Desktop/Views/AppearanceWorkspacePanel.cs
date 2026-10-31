@@ -33,11 +33,18 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
     private readonly TextBlock _languageDesc = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _studioLabel = new() { FontSize = 14, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _studioDesc = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _studioBtnText = new() { FontSize = 13.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _openStudioBtn = new() { Padding = new Thickness(16, 10), CornerRadius = new CornerRadius(10) };
+    private readonly Button _openStudioBtn = new()
+    {
+        Width = 44,
+        Height = 44,
+        Padding = new Thickness(0),
+        CornerRadius = new CornerRadius(12),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        HorizontalContentAlignment = HorizontalAlignment.Center,
+        VerticalContentAlignment = VerticalAlignment.Center
+    };
+
     private readonly PathIcon _paletteIcon;
-    private readonly Border _livePrimaryDot = new() { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _liveHoverDot = new() { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), VerticalAlignment = VerticalAlignment.Center };
 
     public AppearanceWorkspacePanel(
         ILocalizationService localization,
@@ -50,9 +57,9 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         ArgumentNullException.ThrowIfNull(onChanged);
         ArgumentNullException.ThrowIfNull(onOpenStudio);
         _localization = localization;
-        _paletteIcon = VectorIconFactory.Create(LucideIconKind.Palette, 17, Brushes.White);
+        _paletteIcon = VectorIconFactory.Create(LucideIconKind.Palette, 20, Brushes.White);
         _languageDropdown = new LanguageDropdownControl(localization, themeService, onChanged);
-        _openStudioBtn.Content = BuildStudioButtonContent();
+        _openStudioBtn.Content = _paletteIcon;
         _openStudioBtn.Click += (_, _) => onOpenStudio();
         _systemCard = CreateSystemCard();
         _performanceCard = CreatePerformanceCard();
@@ -71,7 +78,6 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         _languageDesc.Text = _localization[SettingsKeys.LanguageDesc];
         _studioLabel.Text = _localization[SettingsKeys.ThemeStudioTitle];
         _studioDesc.Text = _localization[SettingsKeys.ThemeStudioSubtitle];
-        _studioBtnText.Text = _localization[SettingsKeys.ThemeStudioButton];
         _systemCard.ApplyLocalization(_localization);
         _performanceCard.ApplyLocalization(_localization);
         _securityCard.ApplyLocalization(_localization);
@@ -100,10 +106,7 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         _studioLabel.Foreground = primaryText;
         _studioDesc.Foreground = secondaryText;
         _openStudioBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _studioBtnText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
         _paletteIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
-        _livePrimaryDot.Background = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
-        _liveHoverDot.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimaryHover);
     }
 
     private StackPanel BuildTopCardContent()
@@ -140,16 +143,6 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         stack.Children.Add(_studioDesc);
         stack.Children.Add(_openStudioBtn);
         return stack;
-    }
-
-    private StackPanel BuildStudioButtonContent()
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(_paletteIcon);
-        row.Children.Add(_studioBtnText);
-        row.Children.Add(_livePrimaryDot);
-        row.Children.Add(_liveHoverDot);
-        return row;
     }
 
     private Grid BuildCategoriesGrid()

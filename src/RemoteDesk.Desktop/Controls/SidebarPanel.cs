@@ -120,19 +120,21 @@ internal sealed class SidebarPanel : Border
         return stack;
     }
 
-    private StackPanel BuildBrandRow()
+    private Grid BuildBrandRow()
     {
         var textCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         textCol.Children.Add(_brandTitle);
         textCol.Children.Add(_brandSubtitle);
-        var row = new StackPanel
+        var grid = new Grid
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 12,
             Margin = new Thickness(4, 0, 4, 18)
         };
-        row.Children.Add(_brandBadge);
-        row.Children.Add(textCol);
-        return row;
+        Grid.SetColumn(_brandBadge, 0);
+        Grid.SetColumn(textCol, 1);
+        grid.Children.Add(_brandBadge);
+        grid.Children.Add(textCol);
+        return grid;
     }
 }
