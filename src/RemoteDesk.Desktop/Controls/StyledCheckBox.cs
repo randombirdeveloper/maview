@@ -1,0 +1,91 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using RemoteDesk.Desktop.Icons;
+using RemoteDesk.Theming.Composition;
+using RemoteDesk.Theming.Tokens;
+
+namespace RemoteDesk.Desktop.Controls;
+
+internal sealed class StyledCheckBox : Border
+{
+    private readonly Border _boxBorder = new()
+    {
+        Width = 22,
+        Height = 22,
+        CornerRadius = new CornerRadius(6),
+        BorderThickness = new Thickness(1.5)
+    };
+
+    private readonly PathIcon _checkIcon;
+    private readonly TextBlock _labelBlock = new()
+    {
+        FontSize = 14,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private ThemeDefinition? _currentTheme;
+
+    public StyledCheckBox(bool initialChecked)
+    {
+        IsChecked = initialChecked;
+        _checkIcon = VectorIconFactory.Create(LucideIconKind.Check, 13, Brushes.White);
+        _boxBorder.Child = _checkIcon;
+        CornerRadius = new CornerRadius(8);
+        Padding = new Thickness(12, 10);
+        BorderThickness = new Thickness(1);
+        Cursor = new Cursor(StandardCursorType.Hand);
+        Child = BuildRow();
+        PointerPressed += OnCardPointerPressed;
+    }
+
+    public bool IsChecked { get; private set; }
+
+    public void SetLabel(string text) => _labelBlock.Text = text;
+
+    public void SetChecked(bool value)
+    {
+        IsChecked = value;
+        if (_currentTheme is not null)
+        {
+            ApplyTheme(_currentTheme);
+        }
+    }
+
+    public void ApplyTheme(ThemeDefinition theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        _currentTheme = theme;
+        Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
+        BorderBrush = ThemeBrushMap.Resolve(theme, IsChecked ? ThemeToken.Primary : ThemeToken.Border);
+        _labelBlock.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
+        _boxBorder.Background = ThemeBrushMap.Resolve(theme, IsChecked ? ThemeToken.Primary : ThemeToken.Surface);
+        _boxBorder.BorderBrush = ThemeBrushMap.Resolve(theme, IsChecked ? ThemeToken.Primary : ThemeToken.Border);
+        _checkIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
+        _checkIcon.IsVisible = IsChecked;
+    }
+
+    private StackPanel BuildRow()
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        row.Children.Add(_boxBorder);
+        row.Children.Add(_labelBlock);
+        return row;
+    }
+
+    private void OnCardPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        IsChecked = !IsChecked;
+        if (_currentTheme is not null)
+        {
+            ApplyTheme(_currentTheme);
+        }
+    }
+}

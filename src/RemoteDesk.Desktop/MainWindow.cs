@@ -2,6 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using RemoteDesk.Desktop.Controls;
+using RemoteDesk.Desktop.Icons;
+using RemoteDesk.Desktop.Views;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Theming.Abstractions;
@@ -13,15 +16,15 @@ internal sealed class MainWindow : Window
 {
     private readonly ILocalizationService _localization;
     private readonly IThemeService _themeService;
-    private readonly Border _cardBorder = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(20), BorderThickness = new Thickness(1) };
-    private readonly TextBlock _headerTitle = new() { FontSize = 24, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _settingsHeader = new() { FontSize = 18, FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _languageLabel = new() { FontSize = 14 };
-    private readonly TextBlock _schemeLabel = new() { FontSize = 14 };
-    private readonly TextBlock _paletteLabel = new() { FontSize = 14 };
-    private readonly TextBlock _sessionsHeader = new() { FontSize = 18, FontWeight = FontWeight.SemiBold };
+    private readonly SidebarPanel _sidebar;
+    private readonly ConnectWorkspacePanel _connectPanel;
+    private readonly AppearanceWorkspacePanel _appearancePanel;
+    private readonly CustomModalOverlay _modalOverlay = new();
+    private readonly Border _historyCard = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(22), BorderThickness = new Thickness(1) };
+    private readonly TextBlock _pageTitle = new() { FontSize = 24, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _sessionsHeader = new() { FontSize = 18, FontWeight = FontWeight.Bold };
     private readonly TextBlock _sessionsEmpty = new() { FontSize = 14 };
-    private readonly Button _connectButton = new() { Padding = new Thickness(16, 8) };
+    private readonly PathIcon _shieldBadgeIcon;
 
     public MainWindow(ILocalizationService localization, IThemeService themeService)
     {
@@ -29,133 +32,118 @@ internal sealed class MainWindow : Window
         ArgumentNullException.ThrowIfNull(themeService);
         _localization = localization;
         _themeService = themeService;
-        Width = 860;
-        Height = 560;
+        _shieldBadgeIcon = VectorIconFactory.Create(LucideIconKind.Lock, 18, Brushes.White);
+        _sidebar = new SidebarPanel(SwitchTab, ShowConsentPreviewModal);
+        _connectPanel = new ConnectWorkspacePanel(ShowOutgoingConnectionModal);
+        _appearancePanel = new AppearanceWorkspacePanel(localization, themeService, RefreshAll);
+        Width = 1120;
+        Height = 720;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Content = BuildLayout();
-        ApplyLocalization();
-        ApplyTheme();
+        Content = BuildRootShell();
+        RefreshAll();
     }
 
-    private ScrollViewer BuildLayout()
+    private Grid BuildRootShell()
     {
-        var rootStack = new StackPanel { Spacing = 16, Margin = new Thickness(24) };
-        rootStack.Children.Add(_headerTitle);
-        rootStack.Children.Add(_connectButton);
-        _cardBorder.Child = BuildCardContent();
-        rootStack.Children.Add(_cardBorder);
-        return new ScrollViewer { Content = rootStack };
+        var mainGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        Grid.SetColumn(_sidebar, 0);
+        var contentScroll = BuildMainContentScroll();
+        Grid.SetColumn(contentScroll, 1);
+        mainGrid.Children.Add(_sidebar);
+        mainGrid.Children.Add(contentScroll);
+        var rootLayer = new Grid();
+        rootLayer.Children.Add(mainGrid);
+        rootLayer.Children.Add(_modalOverlay);
+        return rootLayer;
     }
 
-    private StackPanel BuildCardContent()
+    private ScrollViewer BuildMainContentScroll()
     {
-        var stack = new StackPanel { Spacing = 12 };
-        stack.Children.Add(_settingsHeader);
-        stack.Children.Add(_languageLabel);
-        stack.Children.Add(BuildLanguageButtons());
-        stack.Children.Add(_schemeLabel);
-        stack.Children.Add(BuildSchemeButtons());
-        stack.Children.Add(_paletteLabel);
-        stack.Children.Add(BuildPaletteButtons());
+        _historyCard.Child = BuildHistoryStack();
+        var stack = new StackPanel { Spacing = 20, Margin = new Thickness(28, 24) };
+        stack.Children.Add(BuildTopHeaderRow());
+        stack.Children.Add(_connectPanel);
+        stack.Children.Add(_appearancePanel);
+        stack.Children.Add(_historyCard);
+        return new ScrollViewer { Content = stack };
+    }
+
+    private StackPanel BuildTopHeaderRow()
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 12,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        row.Children.Add(_shieldBadgeIcon);
+        row.Children.Add(_pageTitle);
+        return row;
+    }
+
+    private StackPanel BuildHistoryStack()
+    {
+        var stack = new StackPanel { Spacing = 10 };
         stack.Children.Add(_sessionsHeader);
         stack.Children.Add(_sessionsEmpty);
         return stack;
     }
 
-    private StackPanel BuildLanguageButtons()
+    private void SwitchTab(int index)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var meta in _localization.AvailableLanguages)
-        {
-            var code = meta.Code;
-            var btn = new Button { Content = meta.NativeName, Padding = new Thickness(12, 6) };
-            btn.Click += (_, _) => SelectLanguage(code);
-            panel.Children.Add(btn);
-        }
-
-        return panel;
-    }
-
-    private StackPanel BuildSchemeButtons()
-    {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var scheme in _themeService.AvailableSchemes)
-        {
-            var captured = scheme;
-            var btn = new Button { Content = scheme.ToString(), Padding = new Thickness(12, 6) };
-            btn.Click += (_, _) => SelectScheme(captured);
-            panel.Children.Add(btn);
-        }
-
-        return panel;
-    }
-
-    private StackPanel BuildPaletteButtons()
-    {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        foreach (var palette in _themeService.AvailablePalettes)
-        {
-            var captured = palette;
-            var btn = new Button { Content = palette.ToString(), Padding = new Thickness(12, 6) };
-            btn.Click += (_, _) => SelectPalette(captured);
-            panel.Children.Add(btn);
-        }
-
-        return panel;
-    }
-
-    private void SelectLanguage(string languageCode)
-    {
-        _localization.SwitchLanguage(languageCode);
-        ApplyLocalization();
-    }
-
-    private void SelectScheme(SchemeId scheme)
-    {
-        _themeService.Apply(scheme, _themeService.CurrentTheme.Palette);
+        _sidebar.SelectIndex(index);
+        _connectPanel.IsVisible = index is 0 or 2;
+        _historyCard.IsVisible = index is 0 or 1;
+        _appearancePanel.IsVisible = index is 0 or 3;
         ApplyTheme();
     }
 
-    private void SelectPalette(PaletteId palette)
+    private void ShowConsentPreviewModal()
     {
-        _themeService.Apply(_themeService.CurrentTheme.Scheme, palette);
+        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["peer"] = "Workstation-PRO (482910337)" };
+        var promptText = _localization.Format(SecurityKeys.ConsentPrompt, args);
+        _modalOverlay.ShowModal(_localization[CommonKeys.ModalConsentTitle], promptText);
+    }
+
+    private void ShowOutgoingConnectionModal(string peerIdText)
+    {
+        var peer = string.IsNullOrWhiteSpace(peerIdText) ? "739104825" : peerIdText;
+        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["peer"] = peer };
+        var activeText = _localization.Format(SecurityKeys.IndicatorActive, args);
+        _modalOverlay.ShowModal(_localization[CommonKeys.ModalConnectedTitle], activeText);
+    }
+
+    private void RefreshAll()
+    {
+        ApplyLocalization();
         ApplyTheme();
     }
 
     private void ApplyLocalization()
     {
         Title = _localization[CommonKeys.AppTitle];
-        _headerTitle.Text = _localization[CommonKeys.AppTitle];
-        _connectButton.Content = _localization[CommonKeys.ActionConnect];
-        _settingsHeader.Text = _localization[SettingsKeys.Title];
-        _languageLabel.Text = _localization[SettingsKeys.LanguageLabel];
-        _schemeLabel.Text = _localization[SettingsKeys.ThemeSchemeLabel];
-        _paletteLabel.Text = _localization[SettingsKeys.ThemePaletteLabel];
+        _pageTitle.Text = _localization[CommonKeys.AppSubtitle];
         _sessionsHeader.Text = _localization[SessionKeys.ListTitle];
         _sessionsEmpty.Text = _localization[SessionKeys.ListEmpty];
+        _sidebar.ApplyLocalization(_localization);
+        _connectPanel.ApplyLocalization(_localization);
+        _appearancePanel.ApplyLocalization();
+        _modalOverlay.ApplyLocalization(_localization);
     }
 
     private void ApplyTheme()
     {
         var theme = _themeService.CurrentTheme;
         Background = ThemeBrushMap.Resolve(theme, ThemeToken.Background);
-        _cardBorder.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
-        _cardBorder.BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
-        var textPrimary = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
-        var textSecondary = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary);
-        ApplyTextBrushes(textPrimary, textSecondary);
-        _connectButton.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _connectButton.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
-    }
-
-    private void ApplyTextBrushes(IBrush primary, IBrush secondary)
-    {
-        _headerTitle.Foreground = primary;
-        _settingsHeader.Foreground = primary;
-        _sessionsHeader.Foreground = primary;
-        _languageLabel.Foreground = secondary;
-        _schemeLabel.Foreground = secondary;
-        _paletteLabel.Foreground = secondary;
-        _sessionsEmpty.Foreground = secondary;
+        _shieldBadgeIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
+        _pageTitle.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
+        _historyCard.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
+        _historyCard.BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
+        _sessionsHeader.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
+        _sessionsEmpty.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary);
+        _sidebar.ApplyTheme(theme);
+        _connectPanel.ApplyTheme(theme);
+        _appearancePanel.ApplyTheme(theme);
+        _modalOverlay.ApplyTheme(theme);
     }
 }
