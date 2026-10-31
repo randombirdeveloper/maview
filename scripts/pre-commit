@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="$HOME/.dotnet:$PATH"
+
+dotnet build --nologo -warnaserror
+dotnet test --nologo --no-build
+bash scripts/check-rules.sh
