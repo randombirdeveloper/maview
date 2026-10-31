@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 7bfaa47 |
+| Last commit | 72e0075 |
 
 ## 2. Module Map
 
@@ -42,7 +42,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
-| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, ActiveSessionBanner, LiveFrameCanvasRenderer, AvaloniaKeyMapper, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
+| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, ActiveSessionBanner, ActiveSessionWidgetWindow, LiveFrameCanvasRenderer, AvaloniaKeyMapper, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
 | backend | Signaling and relay in Go | Server, PeerRegistry, PairingStore, Hub, CiphertextRelay | implemented |
 
 ## 3. Architecture Decisions
@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-11-01 | pending | fix | Fix ChildWindowFromPointEx x64 ABI signature, Avalonia-to-Win32 VK/WM_CHAR key mapping, non-client titlebar syscommands & Z-order promotion, dirty-row overlay restore, and IFrameSource exclusion encapsulation | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-11-01 | pending | feat | Add OS-level bottom-right floating ActiveSessionWidgetWindow, separate full-page Session Control workspace tab, 16:9 letterbox coordinate mapping, and Win32 target control focus/numpad/OEM key injection | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, locales/, RemoteDesk.Leak.Tests |
+| 2026-11-01 | 72e0075 | fix | Fix ChildWindowFromPointEx x64 ABI signature, Avalonia-to-Win32 VK/WM_CHAR key mapping, non-client titlebar syscommands & Z-order promotion, dirty-row overlay restore, and IFrameSource exclusion encapsulation | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 7bfaa47 | feat | Add TeamViewer-style bottom-right connected peer widget, 1280x720 HD live remote stage with self-capture exclusion, 0ms local cursor/drag overlay, and Win32 background window mouse/drag/wheel/key input dispatch | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |
 | 2026-10-31 | c1f8335 | fix | Fix High-DPI physical screen capture bounds, chat drawer label/session state bugs, live stage feedback re-localization, seeder thumbnail opt-out guard, autostart manifest persistence, and system tray/window icon coordinator | RemoteDesk.Capture, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 2037322 | fix | Replace open SVG icons with closed 2D filled contours, add Win32 GDI screen capture, fix 1050px responsive layouts and chat drawer, and wire extension contributions and settings | RemoteDesk.Capture, RemoteDesk.Desktop, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |

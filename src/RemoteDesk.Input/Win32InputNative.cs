@@ -20,8 +20,11 @@ internal static class Win32InputNative
     public const int HtClose = 20;
     public static readonly IntPtr MkLButton = new(1);
     public static readonly IntPtr MkRButton = new(2);
+    private const uint WmActivate = 0x0006;
+    private const uint WmSetFocus = 0x0007;
     private const uint WmNcHitTest = 0x0084;
     private const uint WmSysCommand = 0x0112;
+    private const int WaClickActive = 2;
     private const int ScMinimize = 0xF020;
     private const int ScMaximize = 0xF030;
     private const int ScRestore = 0xF120;
@@ -43,10 +46,7 @@ internal static class Win32InputNative
         var currentPid = (uint)Environment.ProcessId;
         for (var hwnd = GetTopWindow(IntPtr.Zero); hwnd != IntPtr.Zero; hwnd = GetWindow(hwnd, GwHwndNext))
         {
-            if (IsCandidateWindowAtPoint(hwnd, (excludedHwnd, currentPid), screenPt))
-            {
-                return hwnd;
-            }
+            if (IsCandidateWindowAtPoint(hwnd, (excludedHwnd, currentPid), screenPt)) { return hwnd; }
         }
 
         return IntPtr.Zero;
@@ -81,11 +81,7 @@ internal static class Win32InputNative
     public static bool TryGetWindowOrigin(IntPtr rootHwnd, out (int Left, int Top) windowOrigin)
     {
         windowOrigin = (0, 0);
-        if (rootHwnd == IntPtr.Zero || IsZoomed(rootHwnd) || !GetWindowRect(rootHwnd, out var rect))
-        {
-            return false;
-        }
-
+        if (rootHwnd == IntPtr.Zero || IsZoomed(rootHwnd) || !GetWindowRect(rootHwnd, out var rect)) { return false; }
         windowOrigin = (rect.Left, rect.Top);
         return true;
     }
@@ -96,6 +92,12 @@ internal static class Win32InputNative
         {
             _ = SetWindowPos(rootHwnd, excludedHwnd, 0, 0, 0, 0, SwpPromoteBehind);
         }
+    }
+
+    public static void ActivateTargetControl(IntPtr rootHwnd, IntPtr targetHwnd)
+    {
+        if (rootHwnd != IntPtr.Zero) { _ = PostMessageW(rootHwnd, WmActivate, new IntPtr(WaClickActive), IntPtr.Zero); }
+        if (targetHwnd != IntPtr.Zero) { _ = PostMessageW(targetHwnd, WmSetFocus, IntPtr.Zero, IntPtr.Zero); }
     }
 
     public static bool TryDispatchWindowCommand(IntPtr rootHwnd, int hitCode)
@@ -117,17 +119,13 @@ internal static class Win32InputNative
     {
         if (rootHwnd != IntPtr.Zero)
         {
-            var cmd = IsZoomed(rootHwnd) ? ScRestore : ScMaximize;
-            _ = PostMessageW(rootHwnd, WmSysCommand, new IntPtr(cmd), IntPtr.Zero);
+            _ = PostMessageW(rootHwnd, WmSysCommand, new IntPtr(IsZoomed(rootHwnd) ? ScRestore : ScMaximize), IntPtr.Zero);
         }
     }
 
     public static void MoveWindowAsync(IntPtr hwnd, int left, int top)
     {
-        if (hwnd != IntPtr.Zero)
-        {
-            _ = SetWindowPos(hwnd, IntPtr.Zero, left, top, 0, 0, SwpMoveOnly);
-        }
+        if (hwnd != IntPtr.Zero) { _ = SetWindowPos(hwnd, IntPtr.Zero, left, top, 0, 0, SwpMoveOnly); }
     }
 
     public static void PostClientMouseMessage(IntPtr targetHwnd, (int X, int Y) screenPt, (uint Msg, IntPtr WParam) packet)
@@ -151,6 +149,7 @@ internal static class Win32InputNative
     public static void PostKeyMessage(IntPtr targetHwnd, int keyCode, bool isDown)
     {
         if (targetHwnd == IntPtr.Zero || keyCode <= 0) { return; }
+        _ = PostMessageW(targetHwnd, WmSetFocus, IntPtr.Zero, IntPtr.Zero);
         _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(keyCode), IntPtr.Zero);
         if (isDown && TryMapVirtualKeyToChar(keyCode, out var charCode))
         {
@@ -160,16 +159,30 @@ internal static class Win32InputNative
 
     public static bool TryMapVirtualKeyToChar(int vkCode, out int charCode)
     {
-        if (vkCode is >= 0x41 and <= 0x5A)
-        {
-            charCode = vkCode + 32;
-            return true;
-        }
-
-        var isPrintable = vkCode is (>= 0x30 and <= 0x39) or 0x20 or 0x08 or 0x09 or 0x0D;
-        charCode = isPrintable ? vkCode : 0;
-        return isPrintable;
+        if (vkCode is >= 0x41 and <= 0x5A) { charCode = vkCode + 32; return true; }
+        if (vkCode is >= 0x60 and <= 0x69) { charCode = 0x30 + (vkCode - 0x60); return true; }
+        var isDirectAscii = vkCode is (>= 0x30 and <= 0x39) or 0x20 or 0x08 or 0x09 or 0x0D;
+        charCode = isDirectAscii ? vkCode : MapPunctuationChar(vkCode);
+        return charCode != 0;
     }
+
+    private static int MapPunctuationChar(int vkCode) =>
+        vkCode switch
+        {
+            0x6A => '*',
+            0x6B or 0xBB => '=',
+            0x6D or 0xBD => '-',
+            0x6E or 0xBE => '.',
+            0x6F or 0xBF => '/',
+            0xBA => ';',
+            0xBC => ',',
+            0xC0 => '`',
+            0xDB => '[',
+            0xDC => '\\',
+            0xDD => ']',
+            0xDE => '\'',
+            _ => 0
+        };
 
     private static bool IsCandidateWindowAtPoint(IntPtr hwnd, (IntPtr ExcludedHwnd, uint ExcludedPid) filter, (int X, int Y) screenPt)
     {

@@ -82,6 +82,7 @@ public sealed class DesktopShellAndCaptureTests
         }
 
         AssertCoordinateAndKeyMappings(renderer, pool);
+        AssertWidgetAndCanvasGeometry();
     }
 
     private static void AssertCoordinateAndKeyMappings(LiveFrameCanvasRenderer renderer, FramePool pool)
@@ -96,12 +97,20 @@ public sealed class DesktopShellAndCaptureTests
         mappedClamped.ShouldBe((0, 1079));
         mappedNegative.ShouldBe((-1920, -200));
         AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.A).ShouldBe(0x41);
-        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.Return).ShouldBe(0x0D);
-        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.Back).ShouldBe(0x08);
-        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.Space).ShouldBe(0x20);
-        Win32InputNative.TryMapVirtualKeyToChar(0x41, out var ch).ShouldBeTrue();
-        ch.ShouldBe('a');
+        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.OemPeriod).ShouldBe(0xBE);
+        Win32InputNative.TryMapVirtualKeyToChar(0x65, out var numCh).ShouldBeTrue();
+        numCh.ShouldBe('5');
         _ = Win32InputNative.ResolveTargetControl(new IntPtr(1), (400, 300));
+    }
+
+    private static void AssertWidgetAndCanvasGeometry()
+    {
+        var widgetPos = RemoteDesk.Desktop.Controls.ActiveSessionWidgetWindow.CalculateBottomRightPosition((0, 0, 1920, 1040), (352, 142), 18);
+        var canvasCenter = RemoteDesk.Desktop.Views.LiveSessionStagePanel.MapPointToCanvas((640, 460), (1280, 920));
+        widgetPos.ShouldBe((1550, 880));
+        canvasCenter.ShouldBe((640, 360));
+        Win32InputNative.TryMapVirtualKeyToChar(0xBE, out var dotCh).ShouldBeTrue();
+        dotCh.ShouldBe('.');
     }
 
     [Fact]

@@ -50,6 +50,32 @@ internal static class AvaloniaKeyMapper
             Key.Down => 0x28,
             Key.Insert => 0x2D,
             Key.Delete => 0x2E,
+            Key.Multiply => 0x6A,
+            Key.Add => 0x6B,
+            Key.Subtract => 0x6D,
+            Key.Decimal => 0x6E,
+            Key.Divide => 0x6F,
+            _ => MapOemOrModifierKey(key)
+        };
+
+    private static int MapOemOrModifierKey(Key key) =>
+        key switch
+        {
+            Key.OemSemicolon => 0xBA,
+            Key.OemPlus => 0xBB,
+            Key.OemComma => 0xBC,
+            Key.OemMinus => 0xBD,
+            Key.OemPeriod => 0xBE,
+            Key.OemQuestion => 0xBF,
+            Key.OemTilde => 0xC0,
+            Key.OemOpenBrackets => 0xDB,
+            Key.OemPipe => 0xDC,
+            Key.OemCloseBrackets => 0xDD,
+            Key.OemQuotes => 0xDE,
+            Key.LeftShift or Key.RightShift => 0x10,
+            Key.LeftCtrl or Key.RightCtrl => 0x11,
+            Key.LeftAlt or Key.RightAlt => 0x12,
+            Key.CapsLock => 0x14,
             _ => (int)key
         };
 }

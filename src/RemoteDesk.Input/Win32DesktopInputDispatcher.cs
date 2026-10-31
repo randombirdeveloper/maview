@@ -99,6 +99,7 @@ internal sealed class Win32DesktopInputDispatcher
                 break;
             case InputActionKind.RightButtonDown:
                 Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _excludedHwnd);
+                Win32InputNative.ActivateTargetControl(rootHwnd, target);
                 Win32InputNative.PostClientMouseMessage(target, screenPt, (Win32InputNative.WmRButtonDown, Win32InputNative.MkRButton));
                 break;
             case InputActionKind.RightButtonUp:
@@ -148,6 +149,7 @@ internal sealed class Win32DesktopInputDispatcher
 
         _dragWindow = IntPtr.Zero;
         _activeControl = Win32InputNative.ResolveChildControl(rootHwnd, screenPt);
+        Win32InputNative.ActivateTargetControl(rootHwnd, _activeControl);
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmMouseMove, IntPtr.Zero));
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmLButtonDown, Win32InputNative.MkLButton));
     }

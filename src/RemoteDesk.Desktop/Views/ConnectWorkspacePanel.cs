@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RemoteDesk.Desktop.Controls;
@@ -11,6 +12,7 @@ using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security.Pairing;
 using RemoteDesk.Theming.Composition;
 using RemoteDesk.Theming.Tokens;
+using RemoteDesk.Transport;
 
 namespace RemoteDesk.Desktop.Views;
 
@@ -19,11 +21,19 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private static readonly string[] QuickTargets = ["739 104 825", "518 209 441", "309 884 112"];
     private readonly ActiveSessionController _controller;
     private readonly UserPreferencesStore _preferences;
+    private readonly Action? _onOpenLiveStage;
     private readonly HostIdentityCard _hostCard;
-    private readonly LiveSessionStagePanel _liveStage;
     private readonly Grid _topCardsGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 22, RowSpacing = 18 };
     private readonly Border _remoteCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(20), BorderThickness = new Thickness(1) };
-    private readonly Border _statusBanner = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), IsVisible = false };
+    private readonly Border _statusBanner = new()
+    {
+        CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(12, 8),
+        BorderThickness = new Thickness(1),
+        Cursor = new Cursor(StandardCursorType.Hand),
+        IsVisible = false
+    };
+
     private readonly TextBlock _statusBannerText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _remoteTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _remoteSubtitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
@@ -38,14 +48,17 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private readonly StyledCheckBox _unattendedCheck;
     private string _lastSyncedHostCode = string.Empty;
 
-    public ConnectWorkspacePanel(ActiveSessionController controller, UserPreferencesStore preferences)
+    public ConnectWorkspacePanel(
+        ActiveSessionController controller,
+        UserPreferencesStore preferences,
+        Action? onOpenLiveStage = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(preferences);
         _controller = controller;
         _preferences = preferences;
+        _onOpenLiveStage = onOpenLiveStage;
         _hostCard = new HostIdentityCard(controller, preferences);
-        _liveStage = new LiveSessionStagePanel(controller);
         _lastSyncedHostCode = $"Mvw-{controller.CurrentPairingCode.Value}";
         _codeInput = new StyledTextInput(LucideIconKind.Key, _lastSyncedHostCode);
         _statusBanner.Child = _statusBannerText;
@@ -56,12 +69,10 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         WireConnectInputs();
         Children.Add(_statusBanner);
         Children.Add(BuildTopCardsGrid());
-        Children.Add(_liveStage);
     }
 
     public void ApplyResponsiveLayout(double availableWidth)
     {
-        _liveStage.ApplyResponsiveLayout(availableWidth);
         if (availableWidth < 680)
         {
             _topCardsGrid.ColumnDefinitions = new ColumnDefinitions("*");
@@ -87,12 +98,10 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         ArgumentNullException.ThrowIfNull(theme);
         SyncCodeInputIfUntouched();
         SyncPreferenceToggles();
-        UpdateStagePlacement();
         _hostCard.SyncPasswordText();
         ApplyLocalization(localizer);
         ApplyTheme(theme);
         UpdateStatusBanner(localizer, theme);
-        _liveStage.RefreshStage(localizer, theme);
     }
 
     public void ApplyLocalization(ILocalizer localizer)
@@ -107,7 +116,6 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         _thumbnailCheck.SetLabel(localizer[CommonKeys.OptionCaptureThumbnail]);
         _unattendedCheck.SetLabel(localizer[CommonKeys.OptionUnattended]);
         _connectLabel.Text = localizer[CommonKeys.ActionConnect];
-        _liveStage.ApplyLocalization(localizer);
     }
 
     public void ApplyTheme(ThemeDefinition theme)
@@ -120,7 +128,6 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         _codeInput.ApplyTheme(theme);
         _thumbnailCheck.ApplyTheme(theme);
         _unattendedCheck.ApplyTheme(theme);
-        _liveStage.ApplyTheme(theme);
     }
 
     private void WireConnectInputs()
@@ -128,22 +135,33 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         _peerInput.Submitted = () => _ = StartOutgoingAsync();
         _codeInput.Submitted = () => _ = StartOutgoingAsync();
         _connectBtn.Click += async (_, _) => await StartOutgoingAsync().ConfigureAwait(true);
+        _statusBanner.PointerPressed += (_, _) =>
+        {
+            if (_controller.ActiveSession is not null)
+            {
+                _onOpenLiveStage?.Invoke();
+            }
+        };
     }
 
-    private Task<bool> StartOutgoingAsync() =>
-        _controller.StartOutgoingWithCodeAsync(_peerInput.Text, _codeInput.Text, CancellationToken.None);
+    private async Task<bool> StartOutgoingAsync()
+    {
+        var started = await _controller.StartOutgoingWithCodeAsync(
+            _peerInput.Text,
+            _codeInput.Text,
+            CancellationToken.None).ConfigureAwait(true);
+        if (started)
+        {
+            _onOpenLiveStage?.Invoke();
+        }
+
+        return started;
+    }
 
     private void SyncPreferenceToggles()
     {
         _thumbnailCheck.SetChecked(_preferences.GetFlag(CommonKeys.OptionCaptureThumbnail, true));
         _unattendedCheck.SetChecked(_preferences.GetFlag(CommonKeys.OptionUnattended, false));
-    }
-
-    private void UpdateStagePlacement()
-    {
-        var active = _controller.ActiveSession is not null;
-        _topCardsGrid.IsVisible = !active;
-        Spacing = active ? 10 : 22;
     }
 
     private static StyledCheckBox CreateBoundCheck(UserPreferencesStore preferences, LocaleKey key, bool fallback) =>
@@ -177,8 +195,30 @@ internal sealed class ConnectWorkspacePanel : StackPanel
             return;
         }
 
+        if (_controller.ActiveSession is { } active)
+        {
+            var modeKey = ResolveRouteModeKey(_controller.GetTelemetrySnapshot().RouteMode);
+            var args = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["peer"] = active.Peer.Name.Value,
+                ["mode"] = localizer[modeKey]
+            };
+            _statusBannerText.Text = $"{localizer.Format(CommonKeys.StatusConnectedBanner, args)} — {localizer[CommonKeys.LiveOpenStage]}";
+            StyleStatusBanner(theme, ThemeToken.Success);
+            _statusBanner.IsVisible = true;
+            return;
+        }
+
         _statusBanner.IsVisible = false;
     }
+
+    private static LocaleKey ResolveRouteModeKey(TransportRouteMode routeMode) =>
+        routeMode switch
+        {
+            TransportRouteMode.DirectPeerTls => CommonKeys.TransportModeDirect,
+            TransportRouteMode.SignalingRelay => CommonKeys.TransportModeRelay,
+            _ => CommonKeys.TransportModeLoopback
+        };
 
     private void StyleStatusBanner(ThemeDefinition theme, ThemeToken accentToken)
     {

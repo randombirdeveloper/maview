@@ -121,9 +121,10 @@ internal sealed class SidebarPanel : Border
         _statusText.Text = localizer[isSessionActive ? CommonKeys.StatusSessionActive : CommonKeys.StatusOnline];
         ToolTip.SetTip(_statusPill, localizer[isSessionActive ? CommonKeys.StatusSessionActive : CommonKeys.StatusReady]);
         _navItems[0].SetTitle(localizer[CommonKeys.NavConnect]);
-        _navItems[1].SetTitle(localizer[CommonKeys.NavSessions]);
-        _navItems[2].SetTitle(localizer[CommonKeys.NavSecurity]);
-        _navItems[3].SetTitle(localizer[CommonKeys.NavSettings]);
+        _navItems[1].SetTitle(localizer[CommonKeys.LiveOpenStage]);
+        _navItems[2].SetTitle(localizer[CommonKeys.NavSessions]);
+        _navItems[3].SetTitle(localizer[CommonKeys.NavSecurity]);
+        _navItems[4].SetTitle(localizer[CommonKeys.NavSettings]);
         _modalBtnLabel.Text = localizer[CommonKeys.ModalPreviewButton];
         ToolTip.SetTip(_previewModalBtn, localizer[CommonKeys.ModalPreviewButton]);
     }
@@ -168,9 +169,10 @@ internal sealed class SidebarPanel : Border
     private void BuildNavButtons(Action<int> onNavigate)
     {
         _navItems.Add(new SidebarItemButton(LucideIconKind.Monitor, () => onNavigate(0)) { IsActive = true });
-        _navItems.Add(new SidebarItemButton(LucideIconKind.History, () => onNavigate(1)));
-        _navItems.Add(new SidebarItemButton(LucideIconKind.Shield, () => onNavigate(2)));
-        _navItems.Add(new SidebarItemButton(LucideIconKind.Settings, () => onNavigate(3)));
+        _navItems.Add(new SidebarItemButton(LucideIconKind.Activity, () => onNavigate(1)));
+        _navItems.Add(new SidebarItemButton(LucideIconKind.History, () => onNavigate(2)));
+        _navItems.Add(new SidebarItemButton(LucideIconKind.Shield, () => onNavigate(3)));
+        _navItems.Add(new SidebarItemButton(LucideIconKind.Settings, () => onNavigate(4)));
     }
 
     private DockPanel BuildDockLayout()

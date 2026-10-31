@@ -75,6 +75,8 @@ internal sealed class ActiveSessionBanner : Border
     };
 
     private readonly StackPanel _bodyStack = new() { Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };
+    private Action? _onLayoutChanged;
+    private bool _isFloatingWidget;
     private bool _isCollapsed;
 
     public ActiveSessionBanner(ActiveSessionController controller, Action? onOpenStage = null)
@@ -92,6 +94,14 @@ internal sealed class ActiveSessionBanner : Border
         Child = BuildWidgetLayout();
     }
 
+    public void ConfigureAsFloatingWidget(Action onLayoutChanged)
+    {
+        ArgumentNullException.ThrowIfNull(onLayoutChanged);
+        _isFloatingWidget = true;
+        _onLayoutChanged = onLayoutChanged;
+        Margin = new Thickness(0);
+    }
+
     public void ApplyResponsiveLayout(double availableWidth) =>
         Width = availableWidth < 440 ? Math.Max(260, availableWidth - 28) : 348;
 
@@ -100,13 +110,13 @@ internal sealed class ActiveSessionBanner : Border
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(theme);
         var session = _controller.ActiveSession;
-        IsVisible = session is not null;
+        IsVisible = session is not null && (_isFloatingWidget || !isOnStageTab);
         if (session is null)
         {
             return;
         }
 
-        _openStageBtn.IsVisible = !isOnStageTab;
+        _openStageBtn.IsVisible = !isOnStageTab || _isFloatingWidget;
         UpdateBannerTexts(session, localizer);
         ApplyTheme(theme);
     }
@@ -153,6 +163,7 @@ internal sealed class ActiveSessionBanner : Border
         _isCollapsed = !_isCollapsed;
         _bodyStack.IsVisible = !_isCollapsed;
         _collapseBtn.Content = _isCollapsed ? "+" : "—";
+        _onLayoutChanged?.Invoke();
     }
 
     private void StyleButtons(ThemeDefinition theme)

@@ -16,29 +16,23 @@ namespace RemoteDesk.Desktop;
 
 internal sealed class MainWindow : Window
 {
+    private const int LiveStageTabIndex = 1;
     private readonly DesktopAppServices _services;
     private readonly ActiveSessionController _sessionController;
     private readonly SessionBootstrapSeeder _seeder;
     private readonly WindowTrayCoordinator _trayCoordinator;
     private readonly SidebarPanel _sidebar;
     private readonly ActiveSessionBanner _activeBanner;
+    private readonly ActiveSessionWidgetWindow _desktopWidget;
     private readonly ConnectWorkspacePanel _connectPanel;
+    private readonly LiveSessionStagePanel _liveStagePanel;
     private readonly SessionHistoryPanel _historyPanel;
     private readonly SecurityWorkspacePanel _securityPanel;
     private readonly AppearanceWorkspacePanel _appearancePanel;
     private readonly CustomModalOverlay _modalOverlay = new();
     private readonly ThemeStudioModal _themeStudioModal;
     private readonly Border _headerBadge = new() { CornerRadius = new CornerRadius(12), Width = 42, Height = 42, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button _quickPaletteBtn = new()
-    {
-        Width = 42,
-        Height = 42,
-        CornerRadius = new CornerRadius(12),
-        Padding = new Thickness(0),
-        HorizontalContentAlignment = HorizontalAlignment.Center,
-        VerticalContentAlignment = VerticalAlignment.Center
-    };
-
+    private readonly Button _quickPaletteBtn = new() { Width = 42, Height = 42, CornerRadius = new CornerRadius(12), Padding = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly TextBlock _pageTitle = new() { FontSize = 23, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _pageSubtitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _contentStack = new() { Spacing = 20, Margin = new Thickness(30, 24) };
@@ -56,18 +50,18 @@ internal sealed class MainWindow : Window
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(sessionController);
         ArgumentNullException.ThrowIfNull(seeder);
-        _services = services;
-        _sessionController = sessionController;
-        _seeder = seeder;
+        (_services, _sessionController, _seeder) = (services, sessionController, seeder);
         _trayCoordinator = new WindowTrayCoordinator(this, services);
         _shieldBadgeIcon = VectorIconFactory.Create(LucideIconKind.Lock, 20, Brushes.White);
         _paletteQuickIcon = VectorIconFactory.Create(LucideIconKind.Palette, 19, Brushes.White);
         _headerBadge.Child = _shieldBadgeIcon;
         _topHeaderGrid = BuildTopHeaderGrid();
         _themeStudioModal = new ThemeStudioModal(services.Localization, services.ThemeService, RefreshAll);
-        _activeBanner = new ActiveSessionBanner(sessionController, () => SwitchTab(0));
+        _activeBanner = new ActiveSessionBanner(sessionController, OpenLiveStageFromWidget);
+        _desktopWidget = new ActiveSessionWidgetWindow(sessionController, OpenLiveStageFromWidget);
         _sidebar = new SidebarPanel(SwitchTab, TriggerIncomingSimulation);
-        _connectPanel = new ConnectWorkspacePanel(sessionController, services.Preferences);
+        _connectPanel = new ConnectWorkspacePanel(sessionController, services.Preferences, () => SwitchTab(LiveStageTabIndex));
+        _liveStagePanel = new LiveSessionStagePanel(sessionController, () => SwitchTab(0)) { Margin = new Thickness(16, 14) };
         _historyPanel = new SessionHistoryPanel(services, sessionController, ReconnectFromHistory);
         _securityPanel = new SecurityWorkspacePanel(services, RefreshAll);
         _appearancePanel = new AppearanceWorkspacePanel(services, RefreshAll, OpenThemeStudio);
@@ -79,10 +73,7 @@ internal sealed class MainWindow : Window
         WireServiceEvents();
         _quickPaletteBtn.Content = _paletteQuickIcon;
         _quickPaletteBtn.Click += (_, _) => OpenThemeStudio();
-        MinWidth = 760;
-        MinHeight = 560;
-        Width = 1260;
-        Height = 830;
+        (MinWidth, MinHeight, Width, Height) = (760, 560, 1260, 830);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (_services.Preferences.IsStartMinimizedEnabled)
         {
@@ -110,7 +101,15 @@ internal sealed class MainWindow : Window
         PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) { _trayCoordinator.SyncTaskbarVisibility(); } };
         Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
         Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
-        Closed += (_, _) => { _sessionController.AttachHostWindow(IntPtr.Zero); localeSub.Dispose(); themeSub.Dispose(); };
+        Closed += (_, _) => { _desktopWidget.Close(); _sessionController.AttachHostWindow(IntPtr.Zero); localeSub.Dispose(); themeSub.Dispose(); };
+    }
+
+    private void OpenLiveStageFromWidget()
+    {
+        if (WindowState == WindowState.Minimized) { WindowState = WindowState.Normal; }
+        Show();
+        Activate();
+        SwitchTab(LiveStageTabIndex);
     }
 
     private void UpdateResponsiveLayout()
@@ -119,13 +118,12 @@ internal sealed class MainWindow : Window
         var compactSidebar = windowWidth < 980;
         _sidebar.SetCompactMode(compactSidebar);
         var sidebarWidth = compactSidebar ? 78.0 : 268.0;
-        var isLiveStage = _activeTabIndex == 0 && _sessionController.ActiveSession is not null;
-        _topHeaderGrid.IsVisible = !isLiveStage;
-        var marginX = isLiveStage ? 16.0 : (windowWidth < 900 ? 18.0 : 30.0);
-        _contentStack.Margin = new Thickness(marginX, isLiveStage ? 14 : 22);
+        var marginX = windowWidth < 900 ? 18.0 : 30.0;
+        _contentStack.Margin = new Thickness(marginX, 22);
         var contentWidth = Math.Max(360.0, windowWidth - sidebarWidth - (marginX * 2));
         _activeBanner.ApplyResponsiveLayout(contentWidth);
         _connectPanel.ApplyResponsiveLayout(contentWidth);
+        _liveStagePanel.ApplyResponsiveLayout(Math.Max(360.0, windowWidth - sidebarWidth - 32.0));
         _historyPanel.ApplyResponsiveLayout(contentWidth);
         _securityPanel.ApplyResponsiveLayout(contentWidth);
         _appearancePanel.ApplyResponsiveLayout(contentWidth);
@@ -149,39 +147,28 @@ internal sealed class MainWindow : Window
         Grid.SetColumn(_sidebar, 0);
         var contentScroll = BuildMainContentScroll();
         Grid.SetColumn(contentScroll, 1);
-        mainGrid.Children.Add(_sidebar);
-        mainGrid.Children.Add(contentScroll);
+        Grid.SetColumn(_liveStagePanel, 1);
+        mainGrid.Children.AddRange([_sidebar, contentScroll, _liveStagePanel]);
         var rootLayer = new Grid();
-        rootLayer.Children.Add(mainGrid);
-        rootLayer.Children.Add(_activeBanner);
-        rootLayer.Children.Add(_themeStudioModal);
-        rootLayer.Children.Add(_modalOverlay);
+        rootLayer.Children.AddRange([mainGrid, _activeBanner, _themeStudioModal, _modalOverlay]);
         return rootLayer;
     }
 
     private ScrollViewer BuildMainContentScroll()
     {
-        _contentStack.Children.Add(_topHeaderGrid);
-        _contentStack.Children.Add(_connectPanel);
-        _contentStack.Children.Add(_historyPanel);
-        _contentStack.Children.Add(_securityPanel);
-        _contentStack.Children.Add(_appearancePanel);
+        _contentStack.Children.AddRange([_topHeaderGrid, _connectPanel, _historyPanel, _securityPanel, _appearancePanel]);
         _contentScroll.Content = _contentStack;
         return _contentScroll;
     }
 
     private Grid BuildTopHeaderGrid()
     {
-        var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(_pageTitle);
-        titles.Children.Add(_pageSubtitle);
+        var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { _pageTitle, _pageSubtitle } };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 14 };
         Grid.SetColumn(_headerBadge, 0);
         Grid.SetColumn(titles, 1);
         Grid.SetColumn(_quickPaletteBtn, 2);
-        grid.Children.Add(_headerBadge);
-        grid.Children.Add(titles);
-        grid.Children.Add(_quickPaletteBtn);
+        grid.Children.AddRange([_headerBadge, titles, _quickPaletteBtn]);
         return grid;
     }
 
@@ -189,33 +176,28 @@ internal sealed class MainWindow : Window
     {
         _activeTabIndex = index;
         _sidebar.SelectIndex(index);
+        _contentScroll.IsVisible = index != LiveStageTabIndex;
+        _liveStagePanel.IsVisible = index == LiveStageTabIndex;
         _connectPanel.IsVisible = index == 0;
-        _historyPanel.IsVisible = index == 1;
-        _securityPanel.IsVisible = index == 2;
-        _appearancePanel.IsVisible = index == 3;
+        _historyPanel.IsVisible = index == 2;
+        _securityPanel.IsVisible = index == 3;
+        _appearancePanel.IsVisible = index == 4;
         UpdateResponsiveLayout();
         RefreshAll();
     }
 
     private async void TriggerIncomingSimulation()
     {
-        var started = await _sessionController.StartIncomingSimulationAsync(CancellationToken.None).ConfigureAwait(true);
-        if (started)
+        if (await _sessionController.StartIncomingSimulationAsync(CancellationToken.None).ConfigureAwait(true))
         {
-            SwitchTab(0);
+            SwitchTab(LiveStageTabIndex);
         }
     }
 
     private async void ReconnectFromHistory(SessionRecord session)
     {
-        var started = await _sessionController.StartOutgoingAsync(
-            session.Peer.Id.Value,
-            session.Peer.Name.Value,
-            CancellationToken.None).ConfigureAwait(true);
-        if (started)
-        {
-            SwitchTab(0);
-        }
+        var started = await _sessionController.StartOutgoingAsync(session.Peer.Id.Value, session.Peer.Name.Value, CancellationToken.None).ConfigureAwait(true);
+        if (started) { SwitchTab(LiveStageTabIndex); }
     }
 
     private async void OnSessionStateChanged()
@@ -224,10 +206,6 @@ internal sealed class MainWindow : Window
         await _securityPanel.ReloadDataAsync().ConfigureAwait(true);
         UpdateResponsiveLayout();
         RefreshAll();
-        if (_sessionController.ActiveSession is not null)
-        {
-            _contentScroll.ScrollToHome();
-        }
     }
 
     private void RefreshAll()
@@ -246,6 +224,7 @@ internal sealed class MainWindow : Window
         ToolTip.SetTip(_quickPaletteBtn, loc[RemoteDesk.Localization.Keys.SettingsKeys.ThemeStudioButton]);
         _sidebar.ApplyLocalization(loc, isActive);
         _connectPanel.ApplyLocalization(loc);
+        _liveStagePanel.ApplyLocalization(loc);
         _historyPanel.ApplyLocalization(loc);
         _appearancePanel.ApplyLocalization();
         _modalOverlay.ApplyLocalization(loc);
@@ -254,9 +233,10 @@ internal sealed class MainWindow : Window
     private string ResolveActiveTabTitle(RemoteDesk.Localization.Abstractions.ILocalizer loc) =>
         _activeTabIndex switch
         {
-            1 => loc[CommonKeys.NavSessions],
-            2 => loc[CommonKeys.NavSecurity],
-            3 => loc[CommonKeys.NavSettings],
+            1 => loc[CommonKeys.LiveOpenStage],
+            2 => loc[CommonKeys.NavSessions],
+            3 => loc[CommonKeys.NavSecurity],
+            4 => loc[CommonKeys.NavSettings],
             _ => loc[CommonKeys.NavConnect]
         };
 
@@ -265,11 +245,14 @@ internal sealed class MainWindow : Window
         var theme = _services.ThemeService.CurrentTheme;
         var loc = _services.Localization;
         var isActive = _sessionController.ActiveSession is not null;
+        var isOnStageTab = _activeTabIndex == LiveStageTabIndex;
         ApplyHeaderTheme(theme);
         _trayCoordinator.Refresh(theme);
-        _activeBanner.RefreshBanner(loc, theme, _activeTabIndex == 0);
+        _activeBanner.RefreshBanner(loc, theme, isOnStageTab);
+        _desktopWidget.SyncWidget(loc, theme, isOnStageTab);
         _sidebar.ApplyTheme(theme, isActive);
         _connectPanel.RefreshPanel(loc, theme);
+        _liveStagePanel.RefreshStage(loc, theme);
         _historyPanel.ApplyTheme(theme);
         _securityPanel.RefreshPanel(loc, theme);
         _appearancePanel.ApplyTheme(theme);

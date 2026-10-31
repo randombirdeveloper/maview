@@ -8,18 +8,22 @@ public sealed class DesktopScreenFrameSource(
 {
     public const int LiveWidth = SimulatedDesktopFrameSource.LiveWidth;
     public const int LiveHeight = SimulatedDesktopFrameSource.LiveHeight;
-    private IntPtr _excludedWindow;
+    private readonly HashSet<IntPtr> _excludedWindows = [];
 
     public void AttachExcludedWindow(IntPtr windowHandle)
     {
-        if (windowHandle == IntPtr.Zero && _excludedWindow != IntPtr.Zero)
+        if (windowHandle == IntPtr.Zero)
         {
-            _ = Win32ScreenCaptureNative.SetWindowCaptureExclusion(_excludedWindow, exclude: false);
-            _excludedWindow = IntPtr.Zero;
+            foreach (var hwnd in _excludedWindows)
+            {
+                _ = Win32ScreenCaptureNative.SetWindowCaptureExclusion(hwnd, exclude: false);
+            }
+
+            _excludedWindows.Clear();
             return;
         }
 
-        _excludedWindow = windowHandle;
+        _ = _excludedWindows.Add(windowHandle);
         _ = Win32ScreenCaptureNative.SetWindowCaptureExclusion(windowHandle, exclude: true);
     }
 
