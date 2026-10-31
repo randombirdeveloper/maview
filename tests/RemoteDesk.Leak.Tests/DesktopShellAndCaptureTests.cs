@@ -81,13 +81,27 @@ public sealed class DesktopShellAndCaptureTests
             renderer.RedrawOverlay((700, 420), (false, 200, 150, false));
         }
 
+        AssertCoordinateAndKeyMappings(renderer, pool);
+    }
+
+    private static void AssertCoordinateAndKeyMappings(LiveFrameCanvasRenderer renderer, FramePool pool)
+    {
         var mappedCenter = Win32DesktopInputDispatcher.MapToScreen((640, 360), (1280, 720), (1920, 1080));
         var mappedClamped = Win32DesktopInputDispatcher.MapToScreen((-20, 9999), (1280, 720), (1920, 1080));
+        var mappedNegative = Win32DesktopInputDispatcher.MapToVirtualScreen((0, 0), (1280, 720), (-1920, -200, 3840, 1280));
         pool.ActiveBufferCount.ShouldBe(0);
         renderer.Bitmap.PixelSize.Width.ShouldBe(DesktopScreenFrameSource.LiveWidth);
         renderer.Bitmap.PixelSize.Height.ShouldBe(DesktopScreenFrameSource.LiveHeight);
         mappedCenter.ShouldBe((960, 540));
         mappedClamped.ShouldBe((0, 1079));
+        mappedNegative.ShouldBe((-1920, -200));
+        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.A).ShouldBe(0x41);
+        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.Return).ShouldBe(0x0D);
+        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.Back).ShouldBe(0x08);
+        AvaloniaKeyMapper.ToVirtualKey(Avalonia.Input.Key.Space).ShouldBe(0x20);
+        Win32InputNative.TryMapVirtualKeyToChar(0x41, out var ch).ShouldBeTrue();
+        ch.ShouldBe('a');
+        _ = Win32InputNative.ResolveTargetControl(new IntPtr(1), (400, 300));
     }
 
     [Fact]

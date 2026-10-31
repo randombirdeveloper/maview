@@ -14,6 +14,8 @@ public sealed class SimulatedDesktopFrameSource(FramePool framePool) : IFrameSou
     private const int ScaleFactor = 4;
     private int _frameCounter;
 
+    public void AttachExcludedWindow(IntPtr windowHandle) => _ = windowHandle;
+
     public Task<FrameLease> CaptureFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

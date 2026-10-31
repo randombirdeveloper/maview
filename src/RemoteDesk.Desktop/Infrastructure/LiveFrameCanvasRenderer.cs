@@ -11,9 +11,11 @@ internal sealed class LiveFrameCanvasRenderer
     public const int Width = DesktopScreenFrameSource.LiveWidth;
     public const int Height = DesktopScreenFrameSource.LiveHeight;
     private const int BytesPerPixel = SimulatedDesktopFrameSource.BytesPerPixel;
+    private const int RowStride = Width * BytesPerPixel;
     private const int FrameByteCount = Width * Height * BytesPerPixel;
     private readonly byte[] _latestFrame = new byte[FrameByteCount];
     private readonly byte[] _compositedFrame = new byte[FrameByteCount];
+    private (int MinY, int MaxY) _dirtyRows = (0, -1);
     private bool _hasFrame;
 
     public WriteableBitmap Bitmap { get; } = new(
@@ -33,8 +35,10 @@ internal sealed class LiveFrameCanvasRenderer
         }
 
         bgraFrame[..FrameByteCount].CopyTo(_latestFrame);
+        Buffer.BlockCopy(_latestFrame, 0, _compositedFrame, 0, FrameByteCount);
+        _dirtyRows = (0, -1);
         _hasFrame = true;
-        RedrawOverlay(cursor, pointerState);
+        RenderOverlayToBitmap(cursor, pointerState);
     }
 
     public void RedrawOverlay(
@@ -46,14 +50,45 @@ internal sealed class LiveFrameCanvasRenderer
             return;
         }
 
-        Buffer.BlockCopy(_latestFrame, 0, _compositedFrame, 0, FrameByteCount);
+        RestoreDirtyRows();
+        RenderOverlayToBitmap(cursor, pointerState);
+    }
+
+    private void RestoreDirtyRows()
+    {
+        if (_dirtyRows.MaxY < _dirtyRows.MinY)
+        {
+            return;
+        }
+
+        var startByte = _dirtyRows.MinY * RowStride;
+        var byteCount = ((_dirtyRows.MaxY - _dirtyRows.MinY) + 1) * RowStride;
+        Buffer.BlockCopy(_latestFrame, startByte, _compositedFrame, startByte, byteCount);
+        _dirtyRows = (0, -1);
+    }
+
+    private void RenderOverlayToBitmap(
+        (int X, int Y) cursor,
+        (bool IsDragging, int StartX, int StartY, bool IsPressed) pointerState)
+    {
         var span = _compositedFrame.AsSpan();
+        var minY = Height;
+        var maxY = -1;
         if (pointerState.IsDragging)
         {
             DrawDragSelectionBox(span, (pointerState.StartX, pointerState.StartY), cursor);
+            minY = Math.Min(minY, Math.Clamp(Math.Min(pointerState.StartY, cursor.Y) - 2, 0, Height - 1));
+            maxY = Math.Max(maxY, Math.Clamp(Math.Max(pointerState.StartY, cursor.Y) + 2, 0, Height - 1));
         }
 
-        DrawRemoteCursor(span, cursor, pointerState.IsPressed);
+        if (cursor.X >= 0 && cursor.Y >= 0)
+        {
+            DrawRemoteCursor(span, cursor, pointerState.IsPressed);
+            minY = Math.Min(minY, Math.Clamp(cursor.Y - 14, 0, Height - 1));
+            maxY = Math.Max(maxY, Math.Clamp(cursor.Y + 18, 0, Height - 1));
+        }
+
+        _dirtyRows = (minY, maxY);
         using var fb = Bitmap.Lock();
         Marshal.Copy(_compositedFrame, 0, fb.Address, FrameByteCount);
     }
@@ -77,7 +112,7 @@ internal sealed class LiveFrameCanvasRenderer
     {
         for (var y = min.MinY + 2; y <= max.MaxY - 2; y += 2)
         {
-            var rowOffset = y * Width * BytesPerPixel;
+            var rowOffset = y * RowStride;
             for (var x = min.MinX + 2; x <= max.MaxX - 2; x += 2)
             {
                 BlendHighlightPixel(buffer, rowOffset + (x * BytesPerPixel));
@@ -110,11 +145,6 @@ internal sealed class LiveFrameCanvasRenderer
 
     private static void DrawRemoteCursor(Span<byte> buffer, (int X, int Y) cursor, bool isPressed)
     {
-        if (cursor.X < 0 || cursor.Y < 0)
-        {
-            return;
-        }
-
         if (isPressed)
         {
             DrawClickPulseRing(buffer, cursor.X, cursor.Y);
@@ -158,7 +188,7 @@ internal sealed class LiveFrameCanvasRenderer
             return;
         }
 
-        var offset = ((y * Width) + x) * BytesPerPixel;
+        var offset = (y * RowStride) + (x * BytesPerPixel);
         buffer[offset] = isOutline ? (byte)20 : (byte)110;
         buffer[offset + 1] = isOutline ? (byte)24 : (byte)255;
         buffer[offset + 2] = isOutline ? (byte)30 : (byte)80;

@@ -95,7 +95,7 @@ internal sealed class ActiveSessionBanner : Border
     public void ApplyResponsiveLayout(double availableWidth) =>
         Width = availableWidth < 440 ? Math.Max(260, availableWidth - 28) : 348;
 
-    public void RefreshBanner(ILocalizer localizer, ThemeDefinition theme)
+    public void RefreshBanner(ILocalizer localizer, ThemeDefinition theme, bool isOnStageTab = false)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(theme);
@@ -106,6 +106,7 @@ internal sealed class ActiveSessionBanner : Border
             return;
         }
 
+        _openStageBtn.IsVisible = !isOnStageTab;
         UpdateBannerTexts(session, localizer);
         ApplyTheme(theme);
     }
@@ -176,6 +177,7 @@ internal sealed class ActiveSessionBanner : Border
         var isFull = _controller.GetActiveAccessLevel() == SessionAccessLevel.FullControl;
         _accessText.Text = localizer[isFull ? SecurityKeys.AccessFullControl : SecurityKeys.AccessViewOnly];
         ToolTip.SetTip(_accessBadge, localizer[CommonKeys.LiveToggleControl]);
+        ToolTip.SetTip(_collapseBtn, localizer[CommonKeys.LiveToggleDrawer]);
         _openStageBtn.Content = localizer[CommonKeys.LiveOpenStage];
         _disconnectBtn.Content = localizer[CommonKeys.ActionDisconnect];
     }

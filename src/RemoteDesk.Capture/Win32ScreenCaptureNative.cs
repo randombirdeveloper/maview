@@ -4,13 +4,12 @@ using System.Runtime.InteropServices;
 
 namespace RemoteDesk.Capture;
 
-public static class Win32ScreenCaptureNative
+internal static class Win32ScreenCaptureNative
 {
     private const int SmCxScreen = 0;
     private const int SmCyScreen = 1;
     private const int DesktopVertRes = 117;
     private const int DesktopHorzRes = 118;
-    private const int StretchColorOnColor = 3;
     private const int StretchHalftone = 4;
     private const int SrcCopy = 0x00CC0020;
     private const uint WdaNone = 0x00000000;
@@ -66,7 +65,7 @@ public static class Win32ScreenCaptureNative
         var hOld = SelectObject(hdcMem, hBitmap);
         try
         {
-            _ = SetStretchBltMode(hdcMem, dims.Width >= 1280 ? StretchColorOnColor : StretchHalftone);
+            _ = SetStretchBltMode(hdcMem, StretchHalftone);
             _ = SetBrushOrgEx(hdcMem, 0, 0, IntPtr.Zero);
             var bltOk = StretchBlt(hdcMem, 0, 0, dims.Width, dims.Height, hdcScreen, 0, 0, dims.ScreenW, dims.ScreenH, SrcCopy);
             return bltOk && ReadBitmapBits(hdcMem, hBitmap, (dims.Width, dims.Height), destination);

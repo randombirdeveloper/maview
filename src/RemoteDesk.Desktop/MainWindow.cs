@@ -267,7 +267,7 @@ internal sealed class MainWindow : Window
         var isActive = _sessionController.ActiveSession is not null;
         ApplyHeaderTheme(theme);
         _trayCoordinator.Refresh(theme);
-        _activeBanner.RefreshBanner(loc, theme);
+        _activeBanner.RefreshBanner(loc, theme, _activeTabIndex == 0);
         _sidebar.ApplyTheme(theme, isActive);
         _connectPanel.RefreshPanel(loc, theme);
         _historyPanel.ApplyTheme(theme);

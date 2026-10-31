@@ -27,7 +27,7 @@ internal sealed class LiveSessionStagePanel : Border
     private readonly WrapPanel _headerLeftWrap = new() { Orientation = Orientation.Horizontal, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
     private readonly WrapPanel _headerActionsWrap = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid _bodyGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 14, RowSpacing = 12 };
-    private readonly Border _screenViewport = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Padding = new Thickness(3), MinHeight = 520, ClipToBounds = true, Focusable = true };
+    private readonly Border _screenViewport = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Padding = new Thickness(3), MinHeight = 360, ClipToBounds = true, Focusable = true };
     private readonly Border _telemetryBadge = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5), Margin = new Thickness(0, 0, 10, 4), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _stageTitle = new() { FontSize = 18, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 10, 4), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _telemetryText = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
@@ -109,7 +109,7 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void WireStageActions()
     {
-        _screenViewport.Cursor = new Cursor(StandardCursorType.Hand);
+        _screenViewport.Cursor = new Cursor(StandardCursorType.Arrow);
         _toggleDrawerBtn.Click += (_, _) => { _state.DrawerOpen = !_state.DrawerOpen; if (_localizer is not null && _theme is not null) { RefreshStage(_localizer, _theme); } };
         _toggleAccessBtn.Click += async (_, _) => { _state.Mode = 0; await _controller.ToggleActiveAccessLevelAsync(CancellationToken.None).ConfigureAwait(true); };
         _snapshotBtn.Click += async (_, _) => { await _controller.CaptureSnapshotAsync(CancellationToken.None).ConfigureAwait(true); _state.Mode = 2; if (_localizer is not null) { UpdateActiveTexts(_localizer); } };
@@ -119,7 +119,7 @@ internal sealed class LiveSessionStagePanel : Border
         _screenViewport.PointerReleased += OnViewportPointerReleased;
         _screenViewport.PointerWheelChanged += (_, e) => { e.Handled = true; _ = _controller.TryInjectPointer(MapPointerToLiveCoords(e.GetPosition(_screenImage)), InputActionKind.MouseWheel, (int)(e.Delta.Y * 120)); _ = RenderNextFrameAsync(); };
         _screenViewport.KeyDown += OnViewportKeyDown;
-        _screenViewport.KeyUp += (_, e) => { _ = _controller.TryInjectKey((int)e.Key, isKeyDown: false); e.Handled = true; };
+        _screenViewport.KeyUp += (_, e) => { _ = _controller.TryInjectKey(AvaloniaKeyMapper.ToVirtualKey(e.Key), isKeyDown: false); e.Handled = true; };
     }
 
     private void BuildStageHierarchy()
@@ -153,6 +153,8 @@ internal sealed class LiveSessionStagePanel : Border
         _sideDrawer.SetStackedMode(stack);
         var showDrawer = _state.DrawerOpen && _sideDrawer.IsVisible;
         var beside = !stack && showDrawer;
+        var viewportWidth = Math.Max(320, _availableWidth - (beside ? 310 : 36));
+        _screenViewport.MinHeight = Math.Clamp(viewportWidth * 9.0 / 16.0, 280, 500);
         (_bodyGrid.ColumnDefinitions, _bodyGrid.RowDefinitions) = (new ColumnDefinitions(beside ? "*,Auto" : "*"), new RowDefinitions(stack && showDrawer ? "*,Auto" : "*"));
         Grid.SetColumn(_screenViewport, 0);
         Grid.SetRow(_screenViewport, 0);
@@ -162,10 +164,15 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void UpdateActiveTexts(ILocalizer localizer)
     {
-        var peerName = _controller.ActiveSession?.Peer.Name.Value ?? "Maview";
+        var peerName = _controller.ActiveSession?.Peer.Name.Value ?? localizer[CommonKeys.AppTitle];
         _stageTitle.Text = localizer.Format(CommonKeys.LiveStageTitle, new Dictionary<string, object?>(StringComparer.Ordinal) { ["peer"] = peerName });
         var snap = _controller.GetTelemetrySnapshot();
         _telemetryText.Text = localizer.Format(CommonKeys.LiveTelemetryFormat, new Dictionary<string, object?>(StringComparer.Ordinal) { ["fps"] = snap.Fps, ["kb"] = snap.KilobytesPerSecond });
+        UpdateFeedbackLabel(localizer);
+    }
+
+    private void UpdateFeedbackLabel(ILocalizer localizer)
+    {
         _inputFeedbackText.Text = FormatFeedbackText(localizer);
         if (_theme is not null) { UpdateFeedbackForeground(_theme); }
     }
@@ -217,7 +224,8 @@ internal sealed class LiveSessionStagePanel : Border
         try
         {
             using var lease = await _controller.CaptureLiveFrameAsync(CancellationToken.None).ConfigureAwait(true);
-            _canvasRenderer.UpdateFrame(lease.Memory.Span, _controller.LastCursorPosition, (_state.Dragging, _dragStart.X, _dragStart.Y, _state.Pressed));
+            var drawSelection = _state.Dragging && !_controller.IsWindowDragActive;
+            _canvasRenderer.UpdateFrame(lease.Memory.Span, _controller.LastCursorPosition, (drawSelection, _dragStart.X, _dragStart.Y, _state.Pressed));
             if (_localizer is not null) { UpdateActiveTexts(_localizer); }
             _screenImage.InvalidateVisual();
         }
@@ -231,7 +239,7 @@ internal sealed class LiveSessionStagePanel : Border
         e.Handled = true;
         var pos = MapPointerToLiveCoords(e.GetPosition(_screenImage));
         var props = e.GetCurrentPoint(_screenImage).Properties;
-        var kind = e.ClickCount >= 2 ? InputActionKind.LeftDoubleClick : (props.IsRightButtonPressed ? InputActionKind.RightButtonDown : InputActionKind.LeftButtonDown);
+        var kind = props.IsRightButtonPressed ? InputActionKind.RightButtonDown : (e.ClickCount >= 2 ? InputActionKind.LeftDoubleClick : InputActionKind.LeftButtonDown);
         (_state.Pressed, _state.Dragging, _dragStart, _state.Mode) = (true, false, pos, 3);
         DispatchPointerAndRedraw(pos, kind, forceFrameCapture: true);
     }
@@ -241,7 +249,7 @@ internal sealed class LiveSessionStagePanel : Border
         var pos = MapPointerToLiveCoords(e.GetPosition(_screenImage));
         var props = e.GetCurrentPoint(_screenImage).Properties;
         (_state.Pressed, _state.Dragging) = (props.IsLeftButtonPressed || props.IsRightButtonPressed, props.IsLeftButtonPressed);
-        _state.Mode = _state.Dragging ? 4 : 0;
+        if (_state.Dragging) { _state.Mode = 4; }
         var shouldCapture = _state.Dragging && Environment.TickCount64 - _lastDragCaptureTick >= 22;
         if (shouldCapture) { _lastDragCaptureTick = Environment.TickCount64; }
         DispatchPointerAndRedraw(pos, _state.Dragging ? InputActionKind.LeftButtonDrag : InputActionKind.PointerMove, shouldCapture);
@@ -261,17 +269,18 @@ internal sealed class LiveSessionStagePanel : Border
     {
         e.Handled = true;
         if (_localizer is null) { return; }
-        _ = _controller.TryInjectKey((int)e.Key, isKeyDown: true);
+        _ = _controller.TryInjectKey(AvaloniaKeyMapper.ToVirtualKey(e.Key), isKeyDown: true);
         (_lastKeyName, _state.Mode) = (e.Key.ToString(), 1);
-        UpdateActiveTexts(_localizer);
+        UpdateFeedbackLabel(_localizer);
         _ = RenderNextFrameAsync();
     }
 
     private void DispatchPointerAndRedraw((int X, int Y) pos, InputActionKind kind, bool forceFrameCapture)
     {
         _ = _controller.TryInjectPointer(pos, kind);
-        _canvasRenderer.RedrawOverlay(_controller.LastCursorPosition, (_state.Dragging, _dragStart.X, _dragStart.Y, _state.Pressed));
-        if (_localizer is not null) { UpdateActiveTexts(_localizer); }
+        var drawSelection = _state.Dragging && !_controller.IsWindowDragActive;
+        _canvasRenderer.RedrawOverlay(_controller.LastCursorPosition, (drawSelection, _dragStart.X, _dragStart.Y, _state.Pressed));
+        if (_localizer is not null && kind != InputActionKind.PointerMove) { UpdateFeedbackLabel(_localizer); }
         _screenImage.InvalidateVisual();
         if (forceFrameCapture) { _ = RenderNextFrameAsync(); }
     }

@@ -7,6 +7,8 @@ internal sealed class GuardedInputInjector(IConsentGate consentGate) : IInputInj
 {
     private readonly Win32DesktopInputDispatcher _dispatcher = new();
 
+    public bool IsWindowDragActive => _dispatcher.IsWindowDragActive;
+
     public void AttachExcludedWindow(IntPtr windowHandle) =>
         _dispatcher.AttachExcludedWindow(windowHandle);
 

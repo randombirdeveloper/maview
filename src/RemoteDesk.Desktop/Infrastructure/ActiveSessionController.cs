@@ -17,7 +17,6 @@ internal sealed class ActiveSessionController
     private readonly DesktopAppServices _services;
     private readonly SessionTransportCoordinator _transport;
     private readonly List<Action> _listeners = [];
-    private IntPtr _hostWindowHandle;
 
     public ActiveSessionController(DesktopAppServices services)
     {
@@ -48,15 +47,15 @@ internal sealed class ActiveSessionController
         _services.ExtensionBootstrapper.HasActiveMenu(FileExtId) &&
         _services.Preferences.GetFlag(CommonKeys.OptionFileTransfer, true);
     public bool IsClipboardSyncAvailable => _services.Preferences.GetFlag(CommonKeys.OptionClipboardSync, true);
+    public bool IsWindowDragActive => _services.InputInjector.IsWindowDragActive;
     public PairingCode CurrentPairingCode { get; private set; }
 
     public void Subscribe(Action onChanged) => _listeners.Add(onChanged);
 
     public void AttachHostWindow(IntPtr windowHandle)
     {
-        _hostWindowHandle = windowHandle;
         _services.InputInjector.AttachExcludedWindow(windowHandle);
-        _ = Win32ScreenCaptureNative.SetWindowCaptureExclusion(windowHandle, ActiveSession is not null);
+        _services.FrameSource.AttachExcludedWindow(windowHandle);
     }
 
     public int GetFrameIntervalMilliseconds() => IsHighFpsEnabled ? 28 : (IsAdaptiveBitrateEnabled ? 35 : 65);
@@ -188,7 +187,6 @@ internal sealed class ActiveSessionController
     private void SyncPowerState()
     {
         var isActive = ActiveSession is not null;
-        _ = Win32ScreenCaptureNative.SetWindowCaptureExclusion(_hostWindowHandle, isActive);
         IsPreventSleepActive = SystemPowerGuard.ApplyExecutionState(isActive && _services.Preferences.GetFlag(SettingsKeys.SystemPreventSleep, true));
     }
 

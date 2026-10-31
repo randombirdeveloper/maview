@@ -28,15 +28,21 @@ internal sealed class Win32DesktopInputDispatcher
     public static (int X, int Y) MapToScreen(
         (int X, int Y) viewportPt,
         (int Width, int Height) viewportSize,
-        (int Width, int Height) screenSize)
+        (int Width, int Height) screenSize) =>
+        MapToVirtualScreen(viewportPt, viewportSize, (0, 0, screenSize.Width, screenSize.Height));
+
+    public static (int X, int Y) MapToVirtualScreen(
+        (int X, int Y) viewportPt,
+        (int Width, int Height) viewportSize,
+        (int Left, int Top, int Width, int Height) screenBounds)
     {
         var vw = Math.Max(1, viewportSize.Width);
         var vh = Math.Max(1, viewportSize.Height);
-        var sw = Math.Max(1, screenSize.Width);
-        var sh = Math.Max(1, screenSize.Height);
-        var sx = (int)Math.Clamp((long)viewportPt.X * sw / vw, 0, sw - 1);
-        var sy = (int)Math.Clamp((long)viewportPt.Y * sh / vh, 0, sh - 1);
-        return (sx, sy);
+        var sw = Math.Max(1, screenBounds.Width);
+        var sh = Math.Max(1, screenBounds.Height);
+        var relX = (int)Math.Clamp((long)viewportPt.X * sw / vw, 0, sw - 1);
+        var relY = (int)Math.Clamp((long)viewportPt.Y * sh / vh, 0, sh - 1);
+        return (screenBounds.Left + relX, screenBounds.Top + relY);
     }
 
     public void DispatchIfActive(InputEvent inputEvent)
@@ -76,7 +82,8 @@ internal sealed class Win32DesktopInputDispatcher
 
     private void DispatchSecondaryAction(InputEvent inputEvent, (int X, int Y) screenPt)
     {
-        var target = Win32InputNative.ResolveTargetControl(_excludedHwnd, screenPt);
+        var rootHwnd = Win32InputNative.FindTopWindowBehind(_excludedHwnd, screenPt);
+        var target = Win32InputNative.ResolveChildControl(rootHwnd, screenPt);
         if (target != IntPtr.Zero)
         {
             _activeControl = target;
@@ -88,9 +95,10 @@ internal sealed class Win32DesktopInputDispatcher
                 Win32InputNative.PostClientMouseMessage(target, screenPt, (Win32InputNative.WmMouseMove, IntPtr.Zero));
                 break;
             case InputActionKind.LeftDoubleClick:
-                HandleDoubleClick(target, screenPt);
+                HandleDoubleClick(rootHwnd, target, screenPt);
                 break;
             case InputActionKind.RightButtonDown:
+                Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _excludedHwnd);
                 Win32InputNative.PostClientMouseMessage(target, screenPt, (Win32InputNative.WmRButtonDown, Win32InputNative.MkRButton));
                 break;
             case InputActionKind.RightButtonUp:
@@ -121,7 +129,16 @@ internal sealed class Win32DesktopInputDispatcher
     private void HandleLeftDown((int X, int Y) screenPt)
     {
         var rootHwnd = Win32InputNative.FindTopWindowBehind(_excludedHwnd, screenPt);
-        if (Win32InputNative.TryStartTitleBarDrag(rootHwnd, screenPt, out var origin))
+        Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _excludedHwnd);
+        var hitCode = Win32InputNative.HitTestWindow(rootHwnd, screenPt);
+        if (Win32InputNative.TryDispatchWindowCommand(rootHwnd, hitCode))
+        {
+            _dragWindow = IntPtr.Zero;
+            return;
+        }
+
+        if (hitCode == Win32InputNative.HtCaption &&
+            Win32InputNative.TryGetWindowOrigin(rootHwnd, out var origin))
         {
             _dragWindow = rootHwnd;
             _dragStartScreen = screenPt;
@@ -131,10 +148,8 @@ internal sealed class Win32DesktopInputDispatcher
 
         _dragWindow = IntPtr.Zero;
         _activeControl = Win32InputNative.ResolveChildControl(rootHwnd, screenPt);
-        Win32InputNative.PostClientMouseMessage(
-            _activeControl,
-            screenPt,
-            (Win32InputNative.WmLButtonDown, Win32InputNative.MkLButton));
+        Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmMouseMove, IntPtr.Zero));
+        Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmLButtonDown, Win32InputNative.MkLButton));
     }
 
     private void HandleLeftDrag((int X, int Y) screenPt)
@@ -173,8 +188,14 @@ internal sealed class Win32DesktopInputDispatcher
             (Win32InputNative.WmLButtonUp, IntPtr.Zero));
     }
 
-    private static void HandleDoubleClick(IntPtr target, (int X, int Y) screenPt)
+    private static void HandleDoubleClick(IntPtr rootHwnd, IntPtr target, (int X, int Y) screenPt)
     {
+        if (Win32InputNative.HitTestWindow(rootHwnd, screenPt) == Win32InputNative.HtCaption)
+        {
+            Win32InputNative.ToggleWindowMaximize(rootHwnd);
+            return;
+        }
+
         Win32InputNative.PostClientMouseMessage(
             target,
             screenPt,
