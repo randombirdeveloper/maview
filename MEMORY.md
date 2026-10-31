@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | 712bdcb |
+| Last commit | 8b08a56 |
 
 ## 2. Module Map
 
@@ -31,13 +31,13 @@ Use this map to open only the files you need.
 | Module | Purpose | Key public contracts | Status |
 |---|---|---|---|
 | RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity, ThumbnailRef, LocaleKey | implemented |
-| RemoteDesk.Application | Use cases, ports | IStartSessionHandler, ISessionRepository | scaffolded |
-| RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | in progress |
+| RemoteDesk.Application | Use cases, ports | IStartSessionHandler, ISessionRepository | in progress |
+| RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | implemented |
 | RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, FramePool | scaffolded |
 | RemoteDesk.Input | Mouse and keyboard injection | IInputInjector | scaffolded |
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | scaffolded |
 | RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog | scaffolded |
-| RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore | scaffolded |
+| RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore, BoundedThumbnailCache | implemented |
 | RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog, ILocalizationService, ICultureFormatter | implemented |
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
@@ -62,12 +62,12 @@ Use this map to open only the files you need.
 - `GenerateDocumentationFile` is enabled in `Directory.Build.props` so `IDE0005` executes during `dotnet build`.
 - Change notifications in `ILocalizationService` and `IThemeService` use `IDisposable Subscribe(...)` tokens for deterministic cleanup with `SubscriptionBag`.
 - `ContributionRegistry` stores value snapshots keyed by `ExtensionId` so host registries never retain references to types inside collectible `AssemblyLoadContext` instances.
+- `BoundedThumbnailCache` constructs and owns `DecodedThumbnailItem` instances internally via `CacheThumbnail` and disposes evicted items deterministically.
 
 ## 5. Open Tasks
 
 | ID | Priority | Task | Owner |
 |---|---|---|---|
-| T-006 | Medium | Implement Sessions catalog and thumbnail store | unassigned |
 | T-007 | Medium | Implement consent gate and audit log | unassigned |
 
 ## 6. Known Issues and Leak Watchlist
@@ -82,7 +82,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Implement collectible extension host, first-party extensions, and unload leak tests | RemoteDesk.Extensions.Abstractions, RemoteDesk.Extensions.Host, extensions/, RemoteDesk.Extensions.Tests, RemoteDesk.Leak.Tests |
+| 2026-10-31 | pending | feat | Implement session catalog, SHA-256 verified thumbnail store, bounded cache, and SQLite repository | RemoteDesk.Application, RemoteDesk.Infrastructure, RemoteDesk.Sessions, RemoteDesk.Sessions.Tests, RemoteDesk.Leak.Tests |
+| 2026-10-31 | 8b08a56 | feat | Implement collectible extension host, first-party extensions, and unload leak tests | RemoteDesk.Extensions.Abstractions, RemoteDesk.Extensions.Host, extensions/, RemoteDesk.Extensions.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 712bdcb | theme | Implement theming engine with 4 schemes, 5 palettes, and WCAG contrast validation | RemoteDesk.Theming, RemoteDesk.Theming.Tests |
 | 2026-10-31 | bc80b93 | feat | Implement Localization module with en and tr catalogs and parity tests | RemoteDesk.Localization, locales/, RemoteDesk.Localization.Tests |
 | 2026-10-31 | c3c78ac | feat | Implement core domain entities, value objects, and disposable bases | RemoteDesk.Domain, RemoteDesk.Infrastructure, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
