@@ -2,11 +2,14 @@ using RemoteDesk.Domain;
 using RemoteDesk.Extensions.Abstractions;
 using RemoteDesk.Extensions.Host;
 using RemoteDesk.Extensions.Host.Lifecycle;
+using RemoteDesk.Extensions.Host.Registry;
 using RemoteDesk.Localization.Keys;
 
 namespace RemoteDesk.Desktop.Infrastructure;
 
-internal sealed class ExtensionCatalogBootstrapper(IExtensionHost extensionHost)
+internal sealed class ExtensionCatalogBootstrapper(
+    IExtensionHost extensionHost,
+    IContributionRegistry contributions)
 {
     private static readonly (string Id, string Folder, LocaleKey TitleKey)[] FirstPartyCatalog =
     [
@@ -38,6 +41,18 @@ internal sealed class ExtensionCatalogBootstrapper(IExtensionHost extensionHost)
 
     public ExtensionState GetState(ExtensionId extensionId) =>
         extensionHost.GetState(extensionId);
+
+    public bool HasActivePanel(ExtensionId extensionId) =>
+        GetState(extensionId) == ExtensionState.Active &&
+        contributions.SessionPanels.Any(p => p.OwnerId == extensionId);
+
+    public bool HasActiveChannel(ExtensionId extensionId) =>
+        GetState(extensionId) == ExtensionState.Active &&
+        contributions.SessionChannels.Any(c => c.OwnerId == extensionId);
+
+    public bool HasActiveMenu(ExtensionId extensionId) =>
+        GetState(extensionId) == ExtensionState.Active &&
+        contributions.Menus.Any(m => m.OwnerId == extensionId);
 
     public async Task ToggleExtensionAsync(ExtensionId extensionId, string folderName, CancellationToken cancellationToken)
     {

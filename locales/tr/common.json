@@ -67,5 +67,7 @@
   "common.transport.mode_loopback": "Yerel Doğrulanmış Loopback",
   "common.live.clipboard_sync": "Panoyu Eşitle",
   "common.live.clipboard_synced": "Pano TLS 1.3 üzerinden eşitlendi",
-  "common.live.key_injected": "Tuş iletildi ({key}) • Tam Kontrol"
+  "common.live.key_injected": "Tuş iletildi ({key}) • Tam Kontrol",
+  "common.live.chat_empty": "Bu şifreli oturumda henüz mesaj yok.",
+  "common.live.chat_self_message": "Siz: {text}"
 }

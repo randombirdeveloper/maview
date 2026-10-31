@@ -12,10 +12,15 @@ public sealed class SimulatedDesktopFrameSource(FramePool framePool) : IFrameSou
     public Task<FrameLease> CaptureFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var tick = Interlocked.Increment(ref _frameCounter);
         var lease = framePool.Rent(DefaultWidth * DefaultHeight * BytesPerPixel);
-        RenderDesktopScene(lease.Memory.Span, sessionId, tick);
+        RenderScene(lease.Memory.Span, sessionId);
         return Task.FromResult(lease);
+    }
+
+    public void RenderScene(Span<byte> buffer, SessionId sessionId)
+    {
+        var tick = Interlocked.Increment(ref _frameCounter);
+        RenderDesktopScene(buffer, sessionId, tick);
     }
 
     private static void RenderDesktopScene(Span<byte> buffer, SessionId sessionId, int tick)

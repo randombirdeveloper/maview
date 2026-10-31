@@ -27,14 +27,7 @@ internal sealed class MainWindow : Window
     private readonly AppearanceWorkspacePanel _appearancePanel;
     private readonly CustomModalOverlay _modalOverlay = new();
     private readonly ThemeStudioModal _themeStudioModal;
-    private readonly Border _headerBadge = new()
-    {
-        CornerRadius = new CornerRadius(12),
-        Width = 42,
-        Height = 42,
-        VerticalAlignment = VerticalAlignment.Center
-    };
-
+    private readonly Border _headerBadge = new() { CornerRadius = new CornerRadius(12), Width = 42, Height = 42, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _quickPaletteBtn = new()
     {
         Width = 42,
@@ -87,18 +80,19 @@ internal sealed class MainWindow : Window
         Width = 1260;
         Height = 830;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        if (_services.Preferences.GetFlag(RemoteDesk.Localization.Keys.SettingsKeys.SystemStartMinimized, false))
+        if (_services.Preferences.IsStartMinimizedEnabled)
         {
             WindowState = WindowState.Minimized;
         }
 
+        SyncTrayTaskbarVisibility();
         Content = BuildRootShell();
         UpdateResponsiveLayout();
         SwitchTab(0);
-        SizeChanged += (_, _) => UpdateResponsiveLayout();
-        Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
-        Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
     }
+
+    private void SyncTrayTaskbarVisibility() =>
+        ShowInTaskbar = !(WindowState == WindowState.Minimized && _services.Preferences.IsMinimizeToTrayEnabled);
 
     private void WireServiceEvents()
     {
@@ -111,11 +105,11 @@ internal sealed class MainWindow : Window
         _services.Preferences.Subscribe(RefreshAll);
         var localeSub = _services.Localization.Subscribe(_ => RefreshAll());
         var themeSub = _services.ThemeService.Subscribe(_ => RefreshAll());
-        Closed += (_, _) =>
-        {
-            localeSub.Dispose();
-            themeSub.Dispose();
-        };
+        SizeChanged += (_, _) => UpdateResponsiveLayout();
+        PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) { SyncTrayTaskbarVisibility(); } };
+        Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
+        Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
+        Closed += (_, _) => { localeSub.Dispose(); themeSub.Dispose(); };
     }
 
     private void UpdateResponsiveLayout()
@@ -232,6 +226,7 @@ internal sealed class MainWindow : Window
 
     private void RefreshAll()
     {
+        SyncTrayTaskbarVisibility();
         ApplyLocalization();
         ApplyTheme();
     }

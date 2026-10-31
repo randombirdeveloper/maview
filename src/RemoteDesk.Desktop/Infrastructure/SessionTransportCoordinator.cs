@@ -70,9 +70,9 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
             return TransportPacketKind.FileChunk;
         }
 
-        return message.StartsWith("CLIP:", StringComparison.Ordinal)
-            ? TransportPacketKind.ControlState
-            : TransportPacketKind.ChatMessage;
+        var isControl = message.StartsWith("CLIP:", StringComparison.Ordinal) ||
+                        message.StartsWith("LOCK:", StringComparison.Ordinal);
+        return isControl ? TransportPacketKind.ControlState : TransportPacketKind.ChatMessage;
     }
 
     private async Task<ReadOnlyMemory<byte>> RoundTripFrameAsync(
@@ -81,24 +81,23 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
     {
         if (_viewerChannel is { } activeViewer && _hostChannel is { } activeHost)
         {
-            return await SendAndEchoAsync(activeViewer, activeHost, frame, cancellationToken).ConfigureAwait(true);
+            return await SendAndEchoAsync((activeViewer, activeHost), frame, cancellationToken).ConfigureAwait(true);
         }
 
         await using var viewerChannel = await services.PeerTransportNode.DialEncryptedAsync(cancellationToken).ConfigureAwait(true);
         await using var hostChannel = await services.PeerTransportNode.AcceptEncryptedAsync(cancellationToken).ConfigureAwait(true);
-        return await SendAndEchoAsync(viewerChannel, hostChannel, frame, cancellationToken).ConfigureAwait(true);
+        return await SendAndEchoAsync((viewerChannel, hostChannel), frame, cancellationToken).ConfigureAwait(true);
     }
 
     private static async Task<ReadOnlyMemory<byte>> SendAndEchoAsync(
-        ISecureChannel viewer,
-        ISecureChannel host,
+        (ISecureChannel Viewer, ISecureChannel Host) channels,
         ReadOnlyMemory<byte> frame,
         CancellationToken cancellationToken)
     {
-        await viewer.SendAsync(frame, cancellationToken).ConfigureAwait(true);
-        var receivedOnHost = await host.ReceiveAsync(cancellationToken).ConfigureAwait(true);
-        await host.SendAsync(receivedOnHost, cancellationToken).ConfigureAwait(true);
-        return await viewer.ReceiveAsync(cancellationToken).ConfigureAwait(true);
+        await channels.Viewer.SendAsync(frame, cancellationToken).ConfigureAwait(true);
+        var receivedOnHost = await channels.Host.ReceiveAsync(cancellationToken).ConfigureAwait(true);
+        await channels.Host.SendAsync(receivedOnHost, cancellationToken).ConfigureAwait(true);
+        return await channels.Viewer.ReceiveAsync(cancellationToken).ConfigureAwait(true);
     }
 
     private Task AuditTransferIfNeededAsync(
@@ -111,9 +110,7 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
             return Task.CompletedTask;
         }
 
-        AuditAction? action = message.StartsWith("FILE:", StringComparison.Ordinal)
-            ? AuditAction.FileTransferred
-            : (message.StartsWith("CLIP:", StringComparison.Ordinal) ? AuditAction.ClipboardSynchronized : null);
+        var action = ResolveTransferAuditAction(message);
         if (action is null)
         {
             return Task.CompletedTask;
@@ -125,5 +122,20 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
             activeSession.Peer.Id,
             activeSession.Id);
         return services.AuditLog.WriteAsync(entry, cancellationToken);
+    }
+
+    private static AuditAction? ResolveTransferAuditAction(string message)
+    {
+        if (message.StartsWith("FILE:", StringComparison.Ordinal))
+        {
+            return AuditAction.FileTransferred;
+        }
+
+        if (message.StartsWith("CLIP:", StringComparison.Ordinal))
+        {
+            return AuditAction.ClipboardSynchronized;
+        }
+
+        return message.StartsWith("LOCK:", StringComparison.Ordinal) ? AuditAction.PermissionChanged : null;
     }
 }

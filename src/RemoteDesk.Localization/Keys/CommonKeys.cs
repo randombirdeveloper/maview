@@ -73,4 +73,6 @@ public static class CommonKeys
     public static readonly LocaleKey LiveClipboardSync = new("common.live.clipboard_sync");
     public static readonly LocaleKey LiveClipboardSynced = new("common.live.clipboard_synced");
     public static readonly LocaleKey LiveKeyInjected = new("common.live.key_injected");
+    public static readonly LocaleKey LiveChatEmpty = new("common.live.chat_empty");
+    public static readonly LocaleKey LiveChatSelfMessage = new("common.live.chat_self_message");
 }

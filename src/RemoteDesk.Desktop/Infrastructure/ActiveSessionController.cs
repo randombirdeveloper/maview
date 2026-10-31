@@ -2,7 +2,6 @@ using RemoteDesk.Application;
 using RemoteDesk.Capture;
 using RemoteDesk.Domain;
 using RemoteDesk.Extensions.Abstractions;
-using RemoteDesk.Extensions.Host.Lifecycle;
 using RemoteDesk.Input;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security.Audit;
@@ -36,14 +35,24 @@ internal sealed class ActiveSessionController
     public string? LastErrorPeerId { get; private set; }
     public (int X, int Y) LastCursorPosition { get; private set; } = (-1, -1);
     public bool IsHighFpsEnabled => _services.Preferences.GetFlag(SettingsKeys.SessionHighFps, false);
-    public bool IsChatExtensionActive => _services.ExtensionBootstrapper.GetState(ChatExtId) == ExtensionState.Active;
+    public bool IsHardwareAccelerationEnabled => _services.Preferences.GetFlag(SettingsKeys.SessionHardwareAccel, true);
+    public bool IsAdaptiveBitrateEnabled => _services.Preferences.GetFlag(SettingsKeys.SessionAdaptiveBitrate, true);
+    public bool IsPreventSleepActive { get; private set; }
+    public bool WasLockedOnLastDisconnect { get; private set; }
+    public bool IsChatExtensionActive =>
+        _services.ExtensionBootstrapper.HasActivePanel(ChatExtId) &&
+        _services.ExtensionBootstrapper.HasActiveChannel(ChatExtId);
     public bool IsFileTransferAvailable =>
-        _services.ExtensionBootstrapper.GetState(FileExtId) == ExtensionState.Active &&
+        _services.ExtensionBootstrapper.HasActiveChannel(FileExtId) &&
+        _services.ExtensionBootstrapper.HasActiveMenu(FileExtId) &&
         _services.Preferences.GetFlag(CommonKeys.OptionFileTransfer, true);
     public bool IsClipboardSyncAvailable => _services.Preferences.GetFlag(CommonKeys.OptionClipboardSync, true);
     public PairingCode CurrentPairingCode { get; private set; }
 
     public void Subscribe(Action onChanged) => _listeners.Add(onChanged);
+
+    public int GetFrameIntervalMilliseconds() =>
+        IsHighFpsEnabled ? 28 : (IsAdaptiveBitrateEnabled ? 55 : 95);
 
     public SessionTelemetrySnapshot GetTelemetrySnapshot() => _services.TelemetryTracker.GetSnapshot();
 
@@ -63,11 +72,7 @@ internal sealed class ActiveSessionController
 
     public async Task<bool> StartIncomingSimulationAsync(CancellationToken cancellationToken)
     {
-        if (ActiveSession is not null)
-        {
-            await DisconnectActiveAsync(cancellationToken).ConfigureAwait(true);
-        }
-
+        await DisconnectActiveAsync(cancellationToken).ConfigureAwait(true);
         var peer = PeerIdentityResolver.Resolve("518 209 441", null);
         var request = new StartSessionRequest(peer, SessionDirection.Incoming, SessionAccessLevel.FullControl)
         {
@@ -86,19 +91,14 @@ internal sealed class ActiveSessionController
 
     public bool TryInjectInput(int x, int y, int keyCode)
     {
-        if (ActiveSession is null)
+        if (ActiveSession is null || !_services.InputInjector.TryInject(ActiveSession.Id, new InputEvent(x, y, keyCode)))
         {
             return false;
         }
 
-        var granted = _services.InputInjector.TryInject(ActiveSession.Id, new InputEvent(x, y, keyCode));
-        if (granted)
-        {
-            LastCursorPosition = (x, y);
-            _services.TelemetryTracker.RecordPayload(16);
-        }
-
-        return granted;
+        LastCursorPosition = (x, y);
+        _services.TelemetryTracker.RecordPayload(16);
+        return true;
     }
 
     public SessionAccessLevel GetActiveAccessLevel() =>
@@ -111,9 +111,7 @@ internal sealed class ActiveSessionController
             return;
         }
 
-        var next = GetActiveAccessLevel() == SessionAccessLevel.FullControl
-            ? SessionAccessLevel.ViewOnly
-            : SessionAccessLevel.FullControl;
+        var next = GetActiveAccessLevel() == SessionAccessLevel.FullControl ? SessionAccessLevel.ViewOnly : SessionAccessLevel.FullControl;
         _services.ConsentGate.RegisterSession(ActiveSession.Id, next);
         _services.Preferences.SetFlag(CommonKeys.OptionFullControl, next == SessionAccessLevel.FullControl);
         await WriteAuditIfEnabledAsync(AuditAction.PermissionChanged, ActiveSession, cancellationToken).ConfigureAwait(true);
@@ -144,6 +142,7 @@ internal sealed class ActiveSessionController
         ActiveSession = null;
         LastCursorPosition = (-1, -1);
         CurrentConnectionState = ConnectionState.Disconnected;
+        SyncPowerState();
         await FinalizeSessionAsync(ending, cancellationToken).ConfigureAwait(true);
         RotatePasswordIfConfigured();
         NotifyListeners();
@@ -165,6 +164,7 @@ internal sealed class ActiveSessionController
 
     private void SyncActiveAccessFromPreferences()
     {
+        SyncPowerState();
         if (ActiveSession is null)
         {
             return;
@@ -179,23 +179,15 @@ internal sealed class ActiveSessionController
         }
     }
 
-    private async Task<bool> StartOutgoingCoreAsync(
-        PeerIdentity peer,
-        string? pairingCodeInput,
-        CancellationToken cancellationToken)
-    {
-        var matchedLocal = string.Equals(
-            PairingCodeParser.Normalize(pairingCodeInput),
-            CurrentPairingCode.Value,
-            StringComparison.Ordinal);
-        if (ActiveSession is not null)
-        {
-            await DisconnectActiveAsync(cancellationToken).ConfigureAwait(true);
-        }
+    private void SyncPowerState() =>
+        IsPreventSleepActive = SystemPowerGuard.ApplyExecutionState(
+            ActiveSession is not null && _services.Preferences.GetFlag(SettingsKeys.SystemPreventSleep, true));
 
-        var access = _services.Preferences.GetFlag(CommonKeys.OptionFullControl, true)
-            ? SessionAccessLevel.FullControl
-            : SessionAccessLevel.ViewOnly;
+    private async Task<bool> StartOutgoingCoreAsync(PeerIdentity peer, string? pairingCodeInput, CancellationToken cancellationToken)
+    {
+        var matchedLocal = string.Equals(PairingCodeParser.Normalize(pairingCodeInput), CurrentPairingCode.Value, StringComparison.Ordinal);
+        await DisconnectActiveAsync(cancellationToken).ConfigureAwait(true);
+        var access = _services.Preferences.GetFlag(CommonKeys.OptionFullControl, true) ? SessionAccessLevel.FullControl : SessionAccessLevel.ViewOnly;
         var request = new StartSessionRequest(peer, SessionDirection.Outgoing, access)
         {
             PairingCode = matchedLocal ? CurrentPairingCode.Value : pairingCodeInput
@@ -238,6 +230,7 @@ internal sealed class ActiveSessionController
         _services.PairingValidator.Issue(CurrentPairingCode);
         LastCursorPosition = (SimulatedDesktopFrameSource.DefaultWidth / 2, SimulatedDesktopFrameSource.DefaultHeight / 2);
         CurrentConnectionState = ConnectionState.Connected;
+        SyncPowerState();
         await CaptureSnapshotIfEnabledAsync(cancellationToken).ConfigureAwait(true);
         NotifyListeners();
     }
@@ -266,6 +259,12 @@ internal sealed class ActiveSessionController
 
     private async Task FinalizeSessionAsync(SessionRecord session, CancellationToken cancellationToken)
     {
+        WasLockedOnLastDisconnect = _services.Preferences.GetFlag(SettingsKeys.SecurityLockOnEnd, false);
+        if (WasLockedOnLastDisconnect)
+        {
+            _ = await _transport.ExchangeMessageAsync(session, "LOCK:WORKSTATION", cancellationToken).ConfigureAwait(true);
+        }
+
         await _transport.CloseEncryptedLinkAsync().ConfigureAwait(true);
         session.End(_services.TimeProvider.GetUtcNow());
         _services.ConsentGate.Revoke(session.Id);
@@ -285,11 +284,5 @@ internal sealed class ActiveSessionController
         return _services.AuditLog.WriteAsync(entry, cancellationToken);
     }
 
-    private void NotifyListeners()
-    {
-        foreach (var listener in _listeners)
-        {
-            listener();
-        }
-    }
+    private void NotifyListeners() => _listeners.ForEach(listener => listener());
 }

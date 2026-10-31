@@ -14,6 +14,7 @@ using RemoteDesk.Sessions.Thumbnails;
 using RemoteDesk.Theming.Abstractions;
 using RemoteDesk.Transport;
 using RemoteDesk.Transport.Streams;
+using IContributionRegistry = RemoteDesk.Extensions.Host.Registry.IContributionRegistry;
 
 namespace RemoteDesk.Desktop.Infrastructure;
 
@@ -64,6 +65,8 @@ internal sealed class DesktopAppServices
     public required SessionTelemetryTracker TelemetryTracker { get; init; }
 
     public required IExtensionHost ExtensionHost { get; init; }
+
+    public required IContributionRegistry Contributions { get; init; }
 
     public required UserPreferencesStore Preferences { get; init; }
 

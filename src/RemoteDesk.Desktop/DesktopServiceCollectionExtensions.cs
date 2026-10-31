@@ -17,6 +17,7 @@ using RemoteDesk.Sessions.Thumbnails;
 using RemoteDesk.Theming.Abstractions;
 using RemoteDesk.Transport;
 using RemoteDesk.Transport.Streams;
+using IContributionRegistry = RemoteDesk.Extensions.Host.Registry.IContributionRegistry;
 
 namespace RemoteDesk.Desktop;
 
@@ -76,6 +77,7 @@ internal static class DesktopServiceCollectionExtensions
             PeerTransportNode = sp.GetRequiredService<TcpPeerTransportNode>(),
             TelemetryTracker = sp.GetRequiredService<SessionTelemetryTracker>(),
             ExtensionHost = sp.GetRequiredService<IExtensionHost>(),
+            Contributions = sp.GetRequiredService<IContributionRegistry>(),
             Preferences = sp.GetRequiredService<UserPreferencesStore>(),
             ExtensionBootstrapper = sp.GetRequiredService<ExtensionCatalogBootstrapper>(),
             ConsentBridge = sp.GetRequiredService<ConsentModalBridge>(),

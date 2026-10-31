@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-10-31 |
-| Last commit | 09a9ab1 |
+| Last commit | 64bef0b |
 
 ## 2. Module Map
 
@@ -33,7 +33,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity, ThumbnailRef, LocaleKey | implemented |
 | RemoteDesk.Application | Use cases, ports | SessionHandlerBase, IStartSessionHandler, ISessionRepository, ConsentDeniedException, InvalidPairingCodeException, SelfConnectionException | implemented |
 | RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | implemented |
-| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, SimulatedDesktopFrameSource, FramePool, FrameLease | implemented |
+| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, DesktopScreenFrameSource, SimulatedDesktopFrameSource, FramePool, FrameLease | implemented |
 | RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent | implemented |
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel, ISignalingClient, TcpPeerTransportNode, PacketFrameCodec, SessionTelemetryTracker | implemented |
 | RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog, ISessionIndicator, UnattendedAccessPolicy, PairingCode, PairingCodeGenerator, PairingCodeValidator, PairingCodeParser, SessionPairingGuard | implemented |
@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | fix | Fix compact rail alignment, responsive breakpoints, persistent P2P channels, localized audit/extensions, keyboard/clipboard sync, and pointer coordinate mapping | RemoteDesk.Desktop, RemoteDesk.Security, RemoteDesk.Localization, locales/, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
+| 2026-10-31 | pending | fix | Replace open SVG icons with closed 2D filled contours, add Win32 GDI screen capture, fix 1050px responsive layouts and chat drawer, and wire extension contributions and settings | RemoteDesk.Capture, RemoteDesk.Desktop, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |
+| 2026-10-31 | 64bef0b | fix | Fix compact rail alignment, responsive breakpoints, persistent P2P channels, localized audit/extensions, keyboard/clipboard sync, and pointer coordinate mapping | RemoteDesk.Desktop, RemoteDesk.Security, RemoteDesk.Localization, locales/, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 09a9ab1 | feat | Fix responsive layouts, live session promotion, pairing/reconnect/consent bugs, P2P transport wiring, session search, and trusted peer revocation | RemoteDesk.Desktop, RemoteDesk.Security, RemoteDesk.Capture, RemoteDesk.Domain.Tests, backend/ |
 | 2026-10-31 | 03843ff | fix | Copy local .NET 10 host and shared runtime into build/ so RemoteDesk.Desktop.exe launches GUI without system-wide .NET 10 | RemoteDesk.Desktop |
 | 2026-10-31 | a2ca579 | fix | Fix locale directory resolution when extension locales exist in output dir and preserve self-contained runtimeconfig in build/ | RemoteDesk.Desktop |

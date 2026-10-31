@@ -16,14 +16,14 @@ internal sealed class HostIdentityCard : Border
 {
     private readonly ActiveSessionController _controller;
     private readonly UserPreferencesStore _preferences;
-    private readonly Border _idBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12), BorderThickness = new Thickness(1.5) };
-    private readonly Border _codeBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12), BorderThickness = new Thickness(1.5) };
-    private readonly TextBlock _hostTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _hostSubtitle = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private readonly Border _idBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), BorderThickness = new Thickness(1.5) };
+    private readonly Border _codeBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), BorderThickness = new Thickness(1.5) };
+    private readonly TextBlock _hostTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _hostSubtitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _peerIdLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _peerIdValue = new() { FontSize = 22, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBlock _peerIdValue = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
     private readonly TextBlock _codeLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _codeValue = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBlock _codeValue = new() { FontSize = 18, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
     private readonly TextBlock _codeExpiresText = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _copyIdLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _revealLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
@@ -32,7 +32,7 @@ internal sealed class HostIdentityCard : Border
     private readonly PathIcon _refreshIcon;
     private readonly Button _copyIdBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8) };
     private readonly Button _revealBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8) };
-    private readonly Button _refreshBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8) };
+    private readonly Button _refreshBtn = new() { Padding = new Thickness(9, 6), CornerRadius = new CornerRadius(8) };
     private readonly StyledCheckBox _fullControlCheck;
     private readonly StyledCheckBox _fileTransferCheck;
     private readonly StyledCheckBox _clipboardCheck;
@@ -48,7 +48,7 @@ internal sealed class HostIdentityCard : Border
         _preferences = preferences;
         _peerIdValue.Text = controller.LocalPeerId.Value;
         CornerRadius = new CornerRadius(16);
-        Padding = new Thickness(24);
+        Padding = new Thickness(20);
         BorderThickness = new Thickness(1);
         _copyIdIcon = VectorIconFactory.Create(LucideIconKind.Copy, 14, Brushes.White);
         _eyeIcon = VectorIconFactory.Create(LucideIconKind.EyeOff, 14, Brushes.White);

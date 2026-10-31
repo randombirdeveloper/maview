@@ -26,6 +26,12 @@ internal sealed class UserPreferencesStore
 
     public IReadOnlyCollection<string> TrustedPeers => _trustedPeers;
 
+    public bool IsAutostartEnabled => GetFlag(SettingsKeys.SystemAutostart, true);
+
+    public bool IsMinimizeToTrayEnabled => GetFlag(SettingsKeys.SystemMinimizeToTray, true);
+
+    public bool IsStartMinimizedEnabled => GetFlag(SettingsKeys.SystemStartMinimized, false);
+
     public void Subscribe(Action onChanged)
     {
         ArgumentNullException.ThrowIfNull(onChanged);

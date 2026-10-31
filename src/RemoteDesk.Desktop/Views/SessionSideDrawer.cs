@@ -18,6 +18,8 @@ internal sealed class SessionSideDrawer : Border
     private readonly TextBlock _chatHeader = new() { FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _fileHeader = new() { FontSize = 14, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _messagesStack = new() { Spacing = 6 };
+    private readonly ScrollViewer _chatScroll = new() { Height = 120 };
+    private readonly Border _chatBox = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(8), BorderThickness = new Thickness(1) };
     private readonly StyledTextInput _chatInput = new(LucideIconKind.Globe, string.Empty);
     private readonly Border _divider = new() { Height = 1, Margin = new Thickness(0, 4) };
     private readonly StackPanel _chatSection = new() { Spacing = 10 };
@@ -44,7 +46,7 @@ internal sealed class SessionSideDrawer : Border
     };
 
     private readonly TextBlock _fileStatusText = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
-    private readonly List<string> _chatHistory = [];
+    private readonly List<(bool IsSelf, string RawText)> _chatHistory = [];
     private ILocalizer? _localizer;
     private ThemeDefinition? _theme;
 
@@ -52,7 +54,7 @@ internal sealed class SessionSideDrawer : Border
     {
         ArgumentNullException.ThrowIfNull(controller);
         _controller = controller;
-        Width = 310;
+        Width = 260;
         CornerRadius = new CornerRadius(12);
         Padding = new Thickness(16);
         BorderThickness = new Thickness(1);
@@ -65,7 +67,7 @@ internal sealed class SessionSideDrawer : Border
 
     public void SetStackedMode(bool isStacked)
     {
-        Width = isStacked ? double.NaN : 310;
+        Width = isStacked ? double.NaN : 260;
         HorizontalAlignment = isStacked ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
     }
 
@@ -95,6 +97,8 @@ internal sealed class SessionSideDrawer : Border
         _theme = theme;
         Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
         BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
+        _chatBox.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Background);
+        _chatBox.BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
         _divider.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
         _chatHeader.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _fileHeader.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
@@ -129,9 +133,10 @@ internal sealed class SessionSideDrawer : Border
 
     private StackPanel BuildDrawerStack()
     {
-        var scroll = new ScrollViewer { Height = 120, Content = _messagesStack };
+        _chatScroll.Content = _messagesStack;
+        _chatBox.Child = _chatScroll;
         _chatSection.Children.Add(_chatHeader);
-        _chatSection.Children.Add(scroll);
+        _chatSection.Children.Add(_chatBox);
         _chatSection.Children.Add(_chatInput);
         _chatSection.Children.Add(_sendChatBtn);
         _fileSection.Children.Add(_fileHeader);
@@ -154,10 +159,11 @@ internal sealed class SessionSideDrawer : Border
         }
 
         _chatInput.SetText(string.Empty);
+        _chatHistory.Add((true, text));
         var echoed = await _controller.ExchangeChannelMessageAsync(text, CancellationToken.None).ConfigureAwait(true);
-        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["text"] = echoed };
-        _chatHistory.Add(_localizer.Format(CommonKeys.LiveChatPeerReply, args));
+        _chatHistory.Add((false, echoed));
         RebuildMessages();
+        _chatScroll.ScrollToEnd();
     }
 
     private async Task SendFileBundleAsync()
@@ -194,25 +200,39 @@ internal sealed class SessionSideDrawer : Border
 
     private void RebuildMessages()
     {
-        if (_theme is null)
+        if (_theme is null || _localizer is null)
         {
             return;
         }
 
         _messagesStack.Children.Clear();
-        foreach (var line in _chatHistory)
+        if (_chatHistory.Count == 0)
         {
-            _messagesStack.Children.Add(BuildMessageBubble(line, _theme));
+            _messagesStack.Children.Add(new TextBlock
+            {
+                Text = _localizer[CommonKeys.LiveChatEmpty],
+                FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = ThemeBrushMap.Resolve(_theme, ThemeToken.TextSecondary)
+            });
+            return;
+        }
+
+        foreach (var (isSelf, rawText) in _chatHistory)
+        {
+            var key = isSelf ? CommonKeys.LiveChatSelfMessage : CommonKeys.LiveChatPeerReply;
+            var formatted = _localizer.Format(key, new Dictionary<string, object?>(StringComparer.Ordinal) { ["text"] = rawText });
+            _messagesStack.Children.Add(BuildMessageBubble(formatted, _theme, isSelf));
         }
     }
 
-    private static Border BuildMessageBubble(string text, ThemeDefinition theme) =>
+    private static Border BuildMessageBubble(string text, ThemeDefinition theme, bool isSelf) =>
         new()
         {
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 6),
-            Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated),
-            BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border),
+            Background = ThemeBrushMap.Resolve(theme, isSelf ? ThemeToken.PrimarySubtle : ThemeToken.SurfaceElevated),
+            BorderBrush = ThemeBrushMap.Resolve(theme, isSelf ? ThemeToken.Primary : ThemeToken.Border),
             BorderThickness = new Thickness(1),
             Child = new TextBlock
             {

@@ -21,13 +21,16 @@ internal sealed class LiveSessionStagePanel : Border
     private readonly WriteableBitmap _canvasBitmap = FrameBitmapRenderer.CreateBlankBitmap();
     private readonly DispatcherTimer _frameTimer;
     private readonly Border _idleCard = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(28), BorderThickness = new Thickness(1) };
-    private readonly Grid _activeStageGrid = new() { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 14, IsVisible = false };
+    private readonly Grid _activeStageGrid = new() { RowDefinitions = new RowDefinitions("Auto,Auto"), RowSpacing = 14, IsVisible = false };
+    private readonly Grid _headerGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, RowSpacing = 8 };
+    private readonly WrapPanel _headerLeftWrap = new() { Orientation = Orientation.Horizontal, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Center };
+    private readonly WrapPanel _headerActionsWrap = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid _bodyGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 18, RowSpacing = 14 };
     private readonly Border _screenViewport = new() { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1.5), Padding = new Thickness(8), MinHeight = 290 };
-    private readonly Border _telemetryBadge = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _stageTitle = new() { FontSize = 18, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly Border _telemetryBadge = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 5), Margin = new Thickness(0, 0, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _stageTitle = new() { FontSize = 18, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 10, 4), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _telemetryText = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
-    private readonly TextBlock _inputFeedbackText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _inputFeedbackText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 6, 4, 2), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _idleTitle = new() { FontSize = 17, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _idleDesc = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly Button _toggleAccessBtn = new() { Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 4) };
@@ -38,6 +41,7 @@ internal sealed class LiveSessionStagePanel : Border
     private ILocalizer? _localizer;
     private ThemeDefinition? _theme;
     private double _availableWidth = 960;
+    private bool _hasManualFeedback;
 
     public LiveSessionStagePanel(ActiveSessionController controller)
     {
@@ -50,7 +54,7 @@ internal sealed class LiveSessionStagePanel : Border
         CornerRadius = new CornerRadius(16);
         Padding = new Thickness(24);
         BorderThickness = new Thickness(1);
-        _frameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(85) };
+        _frameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(55) };
         _frameTimer.Tick += async (_, _) => await RenderNextFrameAsync().ConfigureAwait(true);
         WireStageActions();
         BuildStageHierarchy();
@@ -59,6 +63,7 @@ internal sealed class LiveSessionStagePanel : Border
     public void ApplyResponsiveLayout(double availableWidth)
     {
         _availableWidth = availableWidth;
+        UpdateHeaderLayout();
         UpdateBodyLayout();
     }
 
@@ -68,12 +73,15 @@ internal sealed class LiveSessionStagePanel : Border
         ArgumentNullException.ThrowIfNull(theme);
         _localizer = localizer;
         _theme = theme;
-        var active = _controller.ActiveSession;
-        _idleCard.IsVisible = active is null;
-        _activeStageGrid.IsVisible = active is not null;
+        var active = _controller.ActiveSession is not null;
+        _hasManualFeedback = _hasManualFeedback && active;
+        _idleCard.IsVisible = !active;
+        _activeStageGrid.IsVisible = active;
+        var mode = _controller.IsHardwareAccelerationEnabled ? BitmapInterpolationMode.HighQuality : BitmapInterpolationMode.LowQuality;
+        RenderOptions.SetBitmapInterpolationMode(_screenImage, mode);
         _sideDrawer.RefreshDrawer(localizer, theme);
-        UpdateBodyLayout();
-        SyncTimer(active is not null);
+        ApplyResponsiveLayout(_availableWidth);
+        SyncTimer(active);
         ApplyLocalization(localizer);
         ApplyTheme(theme);
     }
@@ -106,10 +114,13 @@ internal sealed class LiveSessionStagePanel : Border
     {
         _screenViewport.Focusable = true;
         _toggleAccessBtn.Click += async (_, _) =>
+        {
+            _hasManualFeedback = false;
             await _controller.ToggleActiveAccessLevelAsync(CancellationToken.None).ConfigureAwait(true);
+        };
         _snapshotBtn.Click += async (_, _) => await CaptureManualSnapshotAsync().ConfigureAwait(true);
         _disconnectBtn.Click += async (_, _) => await _controller.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
-        _screenViewport.PointerPressed += OnViewportPointerPressed;
+        _screenViewport.PointerPressed += (_, e) => { _screenViewport.Focus(); InjectViewportPointer(e.GetPosition(_screenImage), 1); };
         _screenViewport.PointerMoved += OnViewportPointerMoved;
         _screenViewport.KeyDown += OnViewportKeyDown;
     }
@@ -119,47 +130,39 @@ internal sealed class LiveSessionStagePanel : Border
         _idleCard.Child = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Children = { _idleIcon, _idleTitle, _idleDesc } };
         DockPanel.SetDock(_inputFeedbackText, Dock.Bottom);
         _screenViewport.Child = new DockPanel { LastChildFill = true, Children = { _inputFeedbackText, _screenImage } };
-        _bodyGrid.Children.Add(_screenViewport);
-        _bodyGrid.Children.Add(_sideDrawer);
-        UpdateBodyLayout();
-        var header = BuildStageHeader();
-        Grid.SetRow(header, 0);
+        _bodyGrid.Children.AddRange([_screenViewport, _sideDrawer]);
+        _headerLeftWrap.Children.AddRange([_stageTitle, _telemetryBadge]);
+        _headerActionsWrap.Children.AddRange([_toggleAccessBtn, _snapshotBtn, _disconnectBtn]);
+        _headerGrid.Children.AddRange([_headerLeftWrap, _headerActionsWrap]);
+        ApplyResponsiveLayout(_availableWidth);
+        Grid.SetRow(_headerGrid, 0);
         Grid.SetRow(_bodyGrid, 1);
-        _activeStageGrid.Children.Add(header);
-        _activeStageGrid.Children.Add(_bodyGrid);
+        _activeStageGrid.Children.AddRange([_headerGrid, _bodyGrid]);
         Child = new Grid { Children = { _idleCard, _activeStageGrid } };
+    }
+
+    private void UpdateHeaderLayout()
+    {
+        var stack = _availableWidth < 760;
+        _headerGrid.ColumnDefinitions = new ColumnDefinitions(stack ? "*" : "*,Auto");
+        _headerGrid.RowDefinitions = new RowDefinitions(stack ? "Auto,Auto" : "Auto");
+        Grid.SetColumn(_headerLeftWrap, 0);
+        Grid.SetRow(_headerLeftWrap, 0);
+        Grid.SetColumn(_headerActionsWrap, stack ? 0 : 1);
+        Grid.SetRow(_headerActionsWrap, stack ? 1 : 0);
     }
 
     private void UpdateBodyLayout()
     {
-        var stackDrawer = _availableWidth < 860;
-        _sideDrawer.SetStackedMode(stackDrawer);
-        if (!_sideDrawer.IsVisible)
-        {
-            ConfigureBodyCells("*", "*", false);
-            return;
-        }
-
-        ConfigureBodyCells(stackDrawer ? "*" : "*,Auto", stackDrawer ? "*,Auto" : "*", !stackDrawer);
-    }
-
-    private void ConfigureBodyCells(string cols, string rows, bool drawerBeside)
-    {
-        _bodyGrid.ColumnDefinitions = new ColumnDefinitions(cols);
-        _bodyGrid.RowDefinitions = new RowDefinitions(rows);
+        var stack = _availableWidth < 700;
+        _sideDrawer.SetStackedMode(stack);
+        var beside = !stack && _sideDrawer.IsVisible;
+        _bodyGrid.ColumnDefinitions = new ColumnDefinitions(beside ? "*,Auto" : "*");
+        _bodyGrid.RowDefinitions = new RowDefinitions(stack && _sideDrawer.IsVisible ? "Auto,Auto" : "Auto");
         Grid.SetColumn(_screenViewport, 0);
         Grid.SetRow(_screenViewport, 0);
-        Grid.SetColumn(_sideDrawer, drawerBeside ? 1 : 0);
-        Grid.SetRow(_sideDrawer, !drawerBeside && _sideDrawer.IsVisible ? 1 : 0);
-    }
-
-    private StackPanel BuildStageHeader()
-    {
-        var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Children = { _stageTitle, _telemetryBadge } };
-        Grid.SetColumn(_stageTitle, 0);
-        Grid.SetColumn(_telemetryBadge, 1);
-        var actionsRow = new WrapPanel { Orientation = Orientation.Horizontal, Children = { _toggleAccessBtn, _snapshotBtn, _disconnectBtn } };
-        return new StackPanel { Spacing = 10, Children = { topRow, actionsRow } };
+        Grid.SetColumn(_sideDrawer, beside ? 1 : 0);
+        Grid.SetRow(_sideDrawer, stack && _sideDrawer.IsVisible ? 1 : 0);
     }
 
     private void UpdateActiveTexts(ILocalizer localizer)
@@ -169,6 +172,13 @@ internal sealed class LiveSessionStagePanel : Border
         var snap = _controller.GetTelemetrySnapshot();
         var telArgs = new Dictionary<string, object?>(StringComparer.Ordinal) { ["fps"] = snap.Fps, ["kb"] = snap.KilobytesPerSecond };
         _telemetryText.Text = localizer.Format(CommonKeys.LiveTelemetryFormat, telArgs);
+        if (!_hasManualFeedback)
+        {
+            var isFull = _controller.GetActiveAccessLevel() == RemoteDesk.Domain.SessionAccessLevel.FullControl;
+            var (cx, cy) = _controller.LastCursorPosition;
+            var posArgs = new Dictionary<string, object?>(StringComparer.Ordinal) { ["x"] = Math.Max(0, cx), ["y"] = Math.Max(0, cy) };
+            _inputFeedbackText.Text = isFull ? localizer.Format(CommonKeys.LiveInputGranted, posArgs) : localizer[CommonKeys.LiveInputBlocked];
+        }
     }
 
     private void StyleIdleAndViewport(ThemeDefinition theme)
@@ -187,7 +197,12 @@ internal sealed class LiveSessionStagePanel : Border
         _stageTitle.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _telemetryBadge.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
         _telemetryText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _inputFeedbackText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary);
+        if (!_hasManualFeedback)
+        {
+            var isFull = _controller.GetActiveAccessLevel() == RemoteDesk.Domain.SessionAccessLevel.FullControl;
+            _inputFeedbackText.Foreground = ThemeBrushMap.Resolve(theme, isFull ? ThemeToken.Success : ThemeToken.Warning);
+        }
+
         _toggleAccessBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
         _toggleAccessBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _snapshotBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
@@ -198,7 +213,7 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void SyncTimer(bool shouldRun)
     {
-        _frameTimer.Interval = TimeSpan.FromMilliseconds(_controller.IsHighFpsEnabled ? 28 : 85);
+        _frameTimer.Interval = TimeSpan.FromMilliseconds(_controller.GetFrameIntervalMilliseconds());
         if (shouldRun && !_frameTimer.IsEnabled)
         {
             _frameTimer.Start();
@@ -233,14 +248,9 @@ internal sealed class LiveSessionStagePanel : Border
         await _controller.CaptureSnapshotAsync(CancellationToken.None).ConfigureAwait(true);
         if (_localizer is not null)
         {
+            _hasManualFeedback = true;
             _inputFeedbackText.Text = _localizer[CommonKeys.LiveSnapshotSaved];
         }
-    }
-
-    private void OnViewportPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        _screenViewport.Focus();
-        InjectViewportPointer(e.GetPosition(_screenImage), 1);
     }
 
     private void OnViewportPointerMoved(object? sender, PointerEventArgs e)
@@ -258,11 +268,11 @@ internal sealed class LiveSessionStagePanel : Border
             return;
         }
 
+        _hasManualFeedback = true;
         var (cx, cy) = _controller.LastCursorPosition;
         var granted = _controller.TryInjectInput(cx, cy, (int)e.Key);
         var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["key"] = e.Key.ToString() };
-        _inputFeedbackText.Text = granted ? _localizer.Format(CommonKeys.LiveKeyInjected, args) : _localizer[CommonKeys.LiveInputBlocked];
-        _inputFeedbackText.Foreground = ThemeBrushMap.Resolve(_theme, granted ? ThemeToken.Success : ThemeToken.Warning);
+        SetFeedbackStatus(granted, _localizer.Format(CommonKeys.LiveKeyInjected, args));
     }
 
     private void InjectViewportPointer(Point pt, int buttonsMask)
@@ -272,13 +282,19 @@ internal sealed class LiveSessionStagePanel : Border
             return;
         }
 
+        _hasManualFeedback = true;
         var bounds = _screenImage.Bounds.Width > 1 ? _screenImage.Bounds : _screenViewport.Bounds;
         var remoteX = bounds.Width > 1 ? (int)Math.Clamp(pt.X / bounds.Width * 320, 0, 319) : (int)pt.X;
         var remoteY = bounds.Height > 1 ? (int)Math.Clamp(pt.Y / bounds.Height * 180, 0, 179) : (int)pt.Y;
         var granted = _controller.TryInjectInput(remoteX, remoteY, buttonsMask);
         var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["x"] = remoteX, ["y"] = remoteY };
-        _inputFeedbackText.Text = granted ? _localizer.Format(CommonKeys.LiveInputGranted, args) : _localizer[CommonKeys.LiveInputBlocked];
-        _inputFeedbackText.Foreground = ThemeBrushMap.Resolve(_theme, granted ? ThemeToken.Success : ThemeToken.Warning);
+        SetFeedbackStatus(granted, _localizer.Format(CommonKeys.LiveInputGranted, args));
         _ = RenderNextFrameAsync();
+    }
+
+    private void SetFeedbackStatus(bool granted, string grantedText)
+    {
+        _inputFeedbackText.Text = granted ? grantedText : _localizer![CommonKeys.LiveInputBlocked];
+        _inputFeedbackText.Foreground = ThemeBrushMap.Resolve(_theme!, granted ? ThemeToken.Success : ThemeToken.Warning);
     }
 }
