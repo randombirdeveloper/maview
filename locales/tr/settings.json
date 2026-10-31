@@ -20,6 +20,8 @@
   "settings.session.high_fps": "60 FPS düşük gecikmeli akış moduna öncelik ver",
   "settings.section.security": "Güvenlik, Gizlilik ve Erişim Politikası",
   "settings.security.require_consent": "Her oturumdan önce etkileşimli kullanıcı onayı iste",
+  "settings.security.require_pairing_code": "Oturum başlatmadan önce geçerli eşleştirme şifresi iste",
+  "settings.security.trusted_passwordless": "Güvenilir cihazların eşleştirme şifresi olmadan bağlanmasına izin ver",
   "settings.security.rotate_password": "Oturum sona erdiğinde geçici şifreyi otomatik yenile",
   "settings.security.lock_on_end": "Oturum kesildiğinde yerel bilgisayarı otomatik kilitle",
   "settings.security.audit_log": "Kriptografik yerel denetim kaydı (JSONL) tut"

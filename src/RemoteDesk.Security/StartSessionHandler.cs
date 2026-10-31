@@ -3,6 +3,7 @@ using RemoteDesk.Domain;
 using RemoteDesk.Security.Audit;
 using RemoteDesk.Security.Consent;
 using RemoteDesk.Security.Indicator;
+using RemoteDesk.Security.Pairing;
 
 namespace RemoteDesk.Security;
 
@@ -15,6 +16,8 @@ internal sealed class StartSessionHandler(
 {
     private SessionAccessLevel _grantedAccess = SessionAccessLevel.None;
 
+    public SessionPairingGuard? PairingGuard { get; init; }
+
     protected override void Validate(StartSessionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -22,10 +25,17 @@ internal sealed class StartSessionHandler(
         {
             throw new ArgumentException("Requested access level cannot be None.", nameof(request));
         }
+
+        PairingGuard?.EnsureValidTarget(request);
     }
 
     protected override async Task AuthorizeAsync(StartSessionRequest request, CancellationToken cancellationToken)
     {
+        if (PairingGuard is not null)
+        {
+            await PairingGuard.ValidatePairingAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
         var now = timeProvider.GetUtcNow();
         var prompt = new ConsentPrompt(request.Peer, request.RequestedAccess, now);
         var decision = await consentGate.RequestConsentAsync(prompt, cancellationToken).ConfigureAwait(false);

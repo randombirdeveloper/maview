@@ -21,15 +21,16 @@ public sealed class PairingCodeValidator(TimeProvider timeProvider, int maxFaile
         _failedAttempts = 0;
     }
 
-    public bool TryRedeem(string candidate)
+    public bool TryRedeem(string? candidate)
     {
-        if (IsLockedOut || _activeCode is null || string.IsNullOrWhiteSpace(candidate))
+        var normalized = PairingCodeParser.Normalize(candidate);
+        if (IsLockedOut || _activeCode is null || string.IsNullOrEmpty(normalized))
         {
             _failedAttempts++;
             return false;
         }
 
-        if (_activeCode.IsExpired(timeProvider.GetUtcNow()) || !ConstantTimeEquals(_activeCode.Value, candidate))
+        if (_activeCode.IsExpired(timeProvider.GetUtcNow()) || !ConstantTimeEquals(_activeCode.Value, normalized))
         {
             _failedAttempts++;
             return false;

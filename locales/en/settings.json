@@ -20,6 +20,8 @@
   "settings.session.high_fps": "Prioritize 60 FPS low-latency stream mode",
   "settings.section.security": "Security, Privacy & Access Policy",
   "settings.security.require_consent": "Require interactive user consent before every session",
+  "settings.security.require_pairing_code": "Require valid pairing password before establishing session",
+  "settings.security.trusted_passwordless": "Allow trusted peers to connect without a pairing password",
   "settings.security.rotate_password": "Automatically rotate temporary password after session ends",
   "settings.security.lock_on_end": "Lock local workstation automatically when session disconnects",
   "settings.security.audit_log": "Record cryptographic local audit trail (JSONL)"

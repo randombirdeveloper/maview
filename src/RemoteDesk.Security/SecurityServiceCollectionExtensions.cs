@@ -21,13 +21,22 @@ public static class SecurityServiceCollectionExtensions
         services.AddSingleton<UnattendedAccessPolicy>();
         services.AddSingleton<PairingCodeGenerator>();
         services.AddSingleton<PairingCodeValidator>();
+        services.AddSingleton<IAuditLog>(_ => new FileAuditLog(auditFilePath));
+        services.AddSingleton<SessionPairingGuard>();
         services.AddSingleton<IConsentGate>(sp => new InteractiveConsentGate(
             promptCallback,
             sp.GetRequiredService<UnattendedAccessPolicy>(),
             sp.GetRequiredService<TimeProvider>()));
-        services.AddSingleton<IAuditLog>(_ => new FileAuditLog(auditFilePath));
         services.AddSingleton<ISessionIndicator, SessionIndicatorService>();
-        services.AddTransient<IStartSessionHandler, StartSessionHandler>();
+        services.AddTransient<IStartSessionHandler>(sp => new StartSessionHandler(
+            sp.GetRequiredService<IConsentGate>(),
+            sp.GetRequiredService<ISessionIndicator>(),
+            sp.GetRequiredService<ISessionRepository>(),
+            sp.GetRequiredService<IAuditLog>(),
+            sp.GetRequiredService<TimeProvider>())
+        {
+            PairingGuard = sp.GetRequiredService<SessionPairingGuard>()
+        });
         return services;
     }
 }

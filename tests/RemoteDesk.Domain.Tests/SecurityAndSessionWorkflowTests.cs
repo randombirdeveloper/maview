@@ -99,6 +99,56 @@ public sealed class SecurityAndSessionWorkflowTests : IDisposable
         validator.IsLockedOut.ShouldBeTrue();
     }
 
+    [Fact]
+    public async Task HandleAsync_InvalidFormattedPairingCode_ThrowsInvalidPairingCodeExceptionAndAuditsFailure()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = new DateTimeOffset(2026, 4, 20, 12, 0, 0, TimeSpan.Zero);
+        var (handler, _, auditLog) = CreateGuardedWorkflowStack(now, "841920");
+        var peer = new PeerIdentity(new PeerId("739 104 825"), new PeerName("Remote-Workstation"));
+        var request = new StartSessionRequest(peer, SessionDirection.Outgoing, SessionAccessLevel.FullControl)
+        {
+            PairingCode = "Mvw-999999"
+        };
+
+        await Should.ThrowAsync<InvalidPairingCodeException>(() => handler.HandleAsync(request, ct));
+        var entries = await auditLog.ReadAllAsync(ct);
+
+        entries.Select(item => item.Action).ShouldContain(AuditAction.PairingCodeFailed);
+    }
+
+    [Fact]
+    public async Task HandleAsync_TrustedPeerWithPasswordlessPolicy_StartsSessionWithoutPairingCode()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = new DateTimeOffset(2026, 4, 20, 12, 0, 0, TimeSpan.Zero);
+        var (handler, policy, _) = CreateGuardedWorkflowStack(now, "841920");
+        var peerId = new PeerId("518 209 441");
+        policy.ApprovePeer(peerId);
+        policy.ConfigurePairingPolicy(requirePairingCode: true, allowTrustedPasswordless: true);
+        var peer = new PeerIdentity(peerId, new PeerName("Trusted-Node"));
+        var request = new StartSessionRequest(peer, SessionDirection.Outgoing, SessionAccessLevel.FullControl);
+
+        var session = await handler.HandleAsync(request, ct);
+
+        session.IsActive.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task HandleAsync_OutgoingToLocalPeerId_ThrowsSelfConnectionException()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = new DateTimeOffset(2026, 4, 20, 12, 0, 0, TimeSpan.Zero);
+        var (handler, policy, _) = CreateGuardedWorkflowStack(now, "841920");
+        var peer = new PeerIdentity(policy.LocalPeerId, new PeerName("Self-Node"));
+        var request = new StartSessionRequest(peer, SessionDirection.Outgoing, SessionAccessLevel.FullControl)
+        {
+            PairingCode = "Mvw-841920"
+        };
+
+        await Should.ThrowAsync<SelfConnectionException>(() => handler.HandleAsync(request, ct));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempRoot))
@@ -122,5 +172,28 @@ public sealed class SecurityAndSessionWorkflowTests : IDisposable
         var auditLog = new FileAuditLog(Path.Combine(_tempRoot, "audit.jsonl"));
         var handler = new StartSessionHandler(gate, indicator, repository, auditLog, clock);
         return (handler, gate, indicator, auditLog);
+    }
+
+    private (StartSessionHandler Handler, UnattendedAccessPolicy Policy, FileAuditLog AuditLog) CreateGuardedWorkflowStack(
+        DateTimeOffset now,
+        string issuedCode)
+    {
+        var clock = new FixedTimeProvider(now);
+        var policy = new UnattendedAccessPolicy();
+        var validator = new PairingCodeValidator(clock);
+        validator.Issue(new PairingCode(issuedCode, now.AddMinutes(5)));
+        var auditLog = new FileAuditLog(Path.Combine(_tempRoot, $"audit-{Guid.NewGuid():N}.jsonl"));
+        var guard = new SessionPairingGuard(validator, policy, auditLog, clock);
+        var gate = new InteractiveConsentGate(
+            (prompt, _) => Task.FromResult(new ConsentDecision(true, prompt.RequestedAccess, now)),
+            policy,
+            clock);
+        var indicator = new SessionIndicatorService();
+        var repository = Substitute.For<ISessionRepository>();
+        var handler = new StartSessionHandler(gate, indicator, repository, auditLog, clock)
+        {
+            PairingGuard = guard
+        };
+        return (handler, policy, auditLog);
     }
 }

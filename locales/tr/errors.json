@@ -5,6 +5,8 @@
   "errors.session.peer_unreachable": "{peer} cihazına ulaşılamıyor",
   "errors.security.consent_denied": "Oturum için onay verilmedi",
   "errors.security.invalid_pairing_code": "Eşleştirme kodu geçersiz veya süresi dolmuş",
+  "errors.security.pairing_locked_out": "Çok fazla hatalı şifre denemesi; eşleştirme geçici olarak kilitlendi",
+  "errors.session.self_connection": "Kendi Maview kimliğinize ({peer}) bağlanamazsınız",
   "errors.extensions.permission_denied": "Eklenti izni reddedildi",
   "errors.extensions.incompatible_host": "Eklenti bu uygulama sürümüyle uyumlu değil",
   "errors.extensions.faulted": "{extension} eklentisi hata verdi ve bellekten kaldırıldı"

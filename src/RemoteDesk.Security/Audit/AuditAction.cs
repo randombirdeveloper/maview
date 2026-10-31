@@ -7,5 +7,8 @@ public enum AuditAction
     ConsentRevoked = 2,
     SessionStarted = 3,
     SessionEnded = 4,
-    PairingCodeFailed = 5
+    PairingCodeFailed = 5,
+    PermissionChanged = 6,
+    FileTransferred = 7,
+    ClipboardSynchronized = 8
 }

@@ -25,6 +25,8 @@ public static class SettingsKeys
     public static readonly LocaleKey SessionHighFps = new("settings.session.high_fps");
     public static readonly LocaleKey SectionSecurity = new("settings.section.security");
     public static readonly LocaleKey SecurityRequireConsent = new("settings.security.require_consent");
+    public static readonly LocaleKey SecurityRequirePairingCode = new("settings.security.require_pairing_code");
+    public static readonly LocaleKey SecurityTrustedPasswordless = new("settings.security.trusted_passwordless");
     public static readonly LocaleKey SecurityRotatePassword = new("settings.security.rotate_password");
     public static readonly LocaleKey SecurityLockOnEnd = new("settings.security.lock_on_end");
     public static readonly LocaleKey SecurityAuditLog = new("settings.security.audit_log");

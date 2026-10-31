@@ -65,4 +65,9 @@ public static class CommonKeys
     public static readonly LocaleKey LiveFileHeader = new("common.live.file_header");
     public static readonly LocaleKey LiveFileSendSample = new("common.live.file_send_sample");
     public static readonly LocaleKey LiveFileTransferred = new("common.live.file_transferred");
+    public static readonly LocaleKey StatusConnecting = new("common.status.connecting");
+    public static readonly LocaleKey StatusConnectedBanner = new("common.status.connected_banner");
+    public static readonly LocaleKey TransportModeDirect = new("common.transport.mode_direct");
+    public static readonly LocaleKey TransportModeRelay = new("common.transport.mode_relay");
+    public static readonly LocaleKey TransportModeLoopback = new("common.transport.mode_loopback");
 }

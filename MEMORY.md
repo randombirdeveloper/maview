@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | 795a98f |
+| Last commit | 3a8a68a |
 
 ## 2. Module Map
 
@@ -31,12 +31,12 @@ Use this map to open only the files you need.
 | Module | Purpose | Key public contracts | Status |
 |---|---|---|---|
 | RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity, ThumbnailRef, LocaleKey | implemented |
-| RemoteDesk.Application | Use cases, ports | SessionHandlerBase, IStartSessionHandler, ISessionRepository, ConsentDeniedException | implemented |
+| RemoteDesk.Application | Use cases, ports | SessionHandlerBase, IStartSessionHandler, ISessionRepository, ConsentDeniedException, InvalidPairingCodeException, SelfConnectionException | implemented |
 | RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | implemented |
 | RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, SimulatedDesktopFrameSource, FramePool, FrameLease | implemented |
 | RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent | implemented |
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | implemented |
-| RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog, ISessionIndicator, UnattendedAccessPolicy, PairingCode, PairingCodeGenerator, PairingCodeValidator | implemented |
+| RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog, ISessionIndicator, UnattendedAccessPolicy, PairingCode, PairingCodeGenerator, PairingCodeValidator, PairingCodeParser, SessionPairingGuard | implemented |
 | RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore, BoundedThumbnailCache, SessionTitleFormatter, RetentionSweeper | implemented |
 | RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog, ILocalizationService, ICultureFormatter | implemented |
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
@@ -83,7 +83,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Wire all core modules into desktop shell with live session stage, SQLite history thumbnails, security/extension center, and persistent preferences | RemoteDesk.Desktop, RemoteDesk.Capture, RemoteDesk.Security, RemoteDesk.Sessions, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |
+| 2026-10-31 | pending | feat | Add configurable pairing code guard, self-connection protection, and extended audit actions | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Localization, locales/, RemoteDesk.Domain.Tests |
+| 2026-10-31 | 3a8a68a | feat | Wire all core modules into desktop shell with live session stage, SQLite history thumbnails, security/extension center, and persistent preferences | RemoteDesk.Desktop, RemoteDesk.Capture, RemoteDesk.Security, RemoteDesk.Sessions, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 795a98f | feat | Replace studio button text with icon-only palette button and remove top header TLS status badge | RemoteDesk.Desktop |
 | 2026-10-31 | ecdd52c | feat | Add flag-based language dropdown, live Color Palette Studio modal, and categorized system/performance/security settings | RemoteDesk.Desktop, RemoteDesk.Theming, RemoteDesk.Localization, locales/, RemoteDesk.Theming.Tests |
 | 2026-10-31 | c72ca15 | feat | Rebrand application to Maview and add identity card with copyable ID, show/hide password, and interactive session history | RemoteDesk.Desktop, RemoteDesk.Localization, locales/ |

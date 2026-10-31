@@ -5,6 +5,8 @@
   "errors.session.peer_unreachable": "Peer {peer} is unreachable",
   "errors.security.consent_denied": "Consent was not granted for session",
   "errors.security.invalid_pairing_code": "Pairing code is invalid or expired",
+  "errors.security.pairing_locked_out": "Too many failed password attempts; pairing is temporarily locked",
+  "errors.session.self_connection": "Cannot connect to your own Maview ID ({peer})",
   "errors.extensions.permission_denied": "Extension permission was denied",
   "errors.extensions.incompatible_host": "Extension is incompatible with this host version",
   "errors.extensions.faulted": "Extension {extension} encountered an error and was unloaded"
