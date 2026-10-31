@@ -75,4 +75,8 @@ public static class CommonKeys
     public static readonly LocaleKey LiveKeyInjected = new("common.live.key_injected");
     public static readonly LocaleKey LiveChatEmpty = new("common.live.chat_empty");
     public static readonly LocaleKey LiveChatSelfMessage = new("common.live.chat_self_message");
+    public static readonly LocaleKey LivePointerDrag = new("common.live.pointer_drag");
+    public static readonly LocaleKey LivePointerClick = new("common.live.pointer_click");
+    public static readonly LocaleKey LiveToggleDrawer = new("common.live.toggle_drawer");
+    public static readonly LocaleKey LiveOpenStage = new("common.live.open_stage");
 }

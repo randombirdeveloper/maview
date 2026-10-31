@@ -11,7 +11,6 @@ using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security.Pairing;
 using RemoteDesk.Theming.Composition;
 using RemoteDesk.Theming.Tokens;
-using RemoteDesk.Transport;
 
 namespace RemoteDesk.Desktop.Views;
 
@@ -142,17 +141,9 @@ internal sealed class ConnectWorkspacePanel : StackPanel
 
     private void UpdateStagePlacement()
     {
-        var activeFirst = _controller.ActiveSession is not null;
-        var expectedFirst = activeFirst ? (Control)_liveStage : _topCardsGrid;
-        if (Children.Count == 3 && ReferenceEquals(Children[1], expectedFirst))
-        {
-            return;
-        }
-
-        Children.Clear();
-        Children.Add(_statusBanner);
-        Children.Add(activeFirst ? _liveStage : _topCardsGrid);
-        Children.Add(activeFirst ? _topCardsGrid : _liveStage);
+        var active = _controller.ActiveSession is not null;
+        _topCardsGrid.IsVisible = !active;
+        Spacing = active ? 10 : 22;
     }
 
     private static StyledCheckBox CreateBoundCheck(UserPreferencesStore preferences, LocaleKey key, bool fallback) =>
@@ -186,30 +177,8 @@ internal sealed class ConnectWorkspacePanel : StackPanel
             return;
         }
 
-        if (_controller.ActiveSession is { } active)
-        {
-            var modeKey = ResolveRouteModeKey(_controller.GetTelemetrySnapshot().RouteMode);
-            var args = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["peer"] = active.Peer.Name.Value,
-                ["mode"] = localizer[modeKey]
-            };
-            _statusBannerText.Text = localizer.Format(CommonKeys.StatusConnectedBanner, args);
-            StyleStatusBanner(theme, ThemeToken.Success);
-            _statusBanner.IsVisible = true;
-            return;
-        }
-
         _statusBanner.IsVisible = false;
     }
-
-    private static LocaleKey ResolveRouteModeKey(TransportRouteMode routeMode) =>
-        routeMode switch
-        {
-            TransportRouteMode.DirectPeerTls => CommonKeys.TransportModeDirect,
-            TransportRouteMode.SignalingRelay => CommonKeys.TransportModeRelay,
-            _ => CommonKeys.TransportModeLoopback
-        };
 
     private void StyleStatusBanner(ThemeDefinition theme, ThemeToken accentToken)
     {

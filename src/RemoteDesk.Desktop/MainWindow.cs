@@ -43,6 +43,7 @@ internal sealed class MainWindow : Window
     private readonly TextBlock _pageSubtitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _contentStack = new() { Spacing = 20, Margin = new Thickness(30, 24) };
     private readonly ScrollViewer _contentScroll = new();
+    private readonly Grid _topHeaderGrid;
     private readonly PathIcon _shieldBadgeIcon;
     private readonly PathIcon _paletteQuickIcon;
     private int _activeTabIndex;
@@ -62,8 +63,9 @@ internal sealed class MainWindow : Window
         _shieldBadgeIcon = VectorIconFactory.Create(LucideIconKind.Lock, 20, Brushes.White);
         _paletteQuickIcon = VectorIconFactory.Create(LucideIconKind.Palette, 19, Brushes.White);
         _headerBadge.Child = _shieldBadgeIcon;
+        _topHeaderGrid = BuildTopHeaderGrid();
         _themeStudioModal = new ThemeStudioModal(services.Localization, services.ThemeService, RefreshAll);
-        _activeBanner = new ActiveSessionBanner(sessionController);
+        _activeBanner = new ActiveSessionBanner(sessionController, () => SwitchTab(0));
         _sidebar = new SidebarPanel(SwitchTab, TriggerIncomingSimulation);
         _connectPanel = new ConnectWorkspacePanel(sessionController, services.Preferences);
         _historyPanel = new SessionHistoryPanel(services, sessionController, ReconnectFromHistory);
@@ -108,7 +110,7 @@ internal sealed class MainWindow : Window
         PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) { _trayCoordinator.SyncTaskbarVisibility(); } };
         Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
         Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
-        Closed += (_, _) => { localeSub.Dispose(); themeSub.Dispose(); };
+        Closed += (_, _) => { _sessionController.AttachHostWindow(IntPtr.Zero); localeSub.Dispose(); themeSub.Dispose(); };
     }
 
     private void UpdateResponsiveLayout()
@@ -117,8 +119,10 @@ internal sealed class MainWindow : Window
         var compactSidebar = windowWidth < 980;
         _sidebar.SetCompactMode(compactSidebar);
         var sidebarWidth = compactSidebar ? 78.0 : 268.0;
-        var marginX = windowWidth < 900 ? 18.0 : 30.0;
-        _contentStack.Margin = new Thickness(marginX, 22);
+        var isLiveStage = _activeTabIndex == 0 && _sessionController.ActiveSession is not null;
+        _topHeaderGrid.IsVisible = !isLiveStage;
+        var marginX = isLiveStage ? 16.0 : (windowWidth < 900 ? 18.0 : 30.0);
+        _contentStack.Margin = new Thickness(marginX, isLiveStage ? 14 : 22);
         var contentWidth = Math.Max(360.0, windowWidth - sidebarWidth - (marginX * 2));
         _activeBanner.ApplyResponsiveLayout(contentWidth);
         _connectPanel.ApplyResponsiveLayout(contentWidth);
@@ -130,6 +134,7 @@ internal sealed class MainWindow : Window
 
     private async Task InitializeAsync()
     {
+        _sessionController.AttachHostWindow(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
         await _seeder.InitializeAsync(CancellationToken.None).ConfigureAwait(true);
         await _historyPanel.ReloadFromDatabaseAsync().ConfigureAwait(true);
         await _securityPanel.ReloadDataAsync().ConfigureAwait(true);
@@ -148,6 +153,7 @@ internal sealed class MainWindow : Window
         mainGrid.Children.Add(contentScroll);
         var rootLayer = new Grid();
         rootLayer.Children.Add(mainGrid);
+        rootLayer.Children.Add(_activeBanner);
         rootLayer.Children.Add(_themeStudioModal);
         rootLayer.Children.Add(_modalOverlay);
         return rootLayer;
@@ -155,8 +161,7 @@ internal sealed class MainWindow : Window
 
     private ScrollViewer BuildMainContentScroll()
     {
-        _contentStack.Children.Add(_activeBanner);
-        _contentStack.Children.Add(BuildTopHeaderGrid());
+        _contentStack.Children.Add(_topHeaderGrid);
         _contentStack.Children.Add(_connectPanel);
         _contentStack.Children.Add(_historyPanel);
         _contentStack.Children.Add(_securityPanel);
@@ -188,6 +193,7 @@ internal sealed class MainWindow : Window
         _historyPanel.IsVisible = index == 1;
         _securityPanel.IsVisible = index == 2;
         _appearancePanel.IsVisible = index == 3;
+        UpdateResponsiveLayout();
         RefreshAll();
     }
 
@@ -216,6 +222,7 @@ internal sealed class MainWindow : Window
     {
         await _historyPanel.ReloadFromDatabaseAsync().ConfigureAwait(true);
         await _securityPanel.ReloadDataAsync().ConfigureAwait(true);
+        UpdateResponsiveLayout();
         RefreshAll();
         if (_sessionController.ActiveSession is not null)
         {

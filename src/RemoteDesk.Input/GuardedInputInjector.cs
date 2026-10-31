@@ -5,9 +5,21 @@ namespace RemoteDesk.Input;
 
 internal sealed class GuardedInputInjector(IConsentGate consentGate) : IInputInjector
 {
+    private readonly Win32DesktopInputDispatcher _dispatcher = new();
+
+    public void AttachExcludedWindow(IntPtr windowHandle) =>
+        _dispatcher.AttachExcludedWindow(windowHandle);
+
     public bool TryInject(SessionId sessionId, InputEvent inputEvent)
     {
         ArgumentNullException.ThrowIfNull(inputEvent);
-        return consentGate.GetGrantedAccess(sessionId) == SessionAccessLevel.FullControl;
+        if (consentGate.GetGrantedAccess(sessionId) != SessionAccessLevel.FullControl)
+        {
+            _dispatcher.ResetDragState();
+            return false;
+        }
+
+        _dispatcher.DispatchIfActive(inputEvent);
+        return true;
     }
 }

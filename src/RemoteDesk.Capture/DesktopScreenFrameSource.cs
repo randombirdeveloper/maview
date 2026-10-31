@@ -6,6 +6,9 @@ public sealed class DesktopScreenFrameSource(
     FramePool framePool,
     SimulatedDesktopFrameSource fallbackSource) : IFrameSource
 {
+    public const int LiveWidth = SimulatedDesktopFrameSource.LiveWidth;
+    public const int LiveHeight = SimulatedDesktopFrameSource.LiveHeight;
+
     public Task<FrameLease> CaptureFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -14,6 +17,17 @@ public sealed class DesktopScreenFrameSource(
             SimulatedDesktopFrameSource.DefaultHeight *
             SimulatedDesktopFrameSource.BytesPerPixel);
         PopulateFrame(lease.Memory.Span, sessionId);
+        return Task.FromResult(lease);
+    }
+
+    public Task<FrameLease> CaptureLiveFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var lease = framePool.Rent(
+            LiveWidth *
+            LiveHeight *
+            SimulatedDesktopFrameSource.BytesPerPixel);
+        PopulateLiveFrame(lease.Memory.Span, sessionId);
         return Task.FromResult(lease);
     }
 
@@ -29,5 +43,16 @@ public sealed class DesktopScreenFrameSource(
         }
 
         fallbackSource.RenderScene(buffer, sessionId);
+    }
+
+    private void PopulateLiveFrame(Span<byte> buffer, SessionId sessionId)
+    {
+        if (OperatingSystem.IsWindows() &&
+            Win32ScreenCaptureNative.TryCaptureBgra32(buffer, LiveWidth, LiveHeight))
+        {
+            return;
+        }
+
+        fallbackSource.RenderLiveScene(buffer, sessionId);
     }
 }

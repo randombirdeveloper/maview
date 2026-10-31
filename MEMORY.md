@@ -21,8 +21,8 @@ Rules for this file:
 | Languages shipped | en, tr |
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
-| Last updated | 2026-10-31 |
-| Last commit | 2037322 |
+| Last updated | 2026-11-01 |
+| Last commit | c1f8335 |
 
 ## 2. Module Map
 
@@ -34,7 +34,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Application | Use cases, ports | SessionHandlerBase, IStartSessionHandler, ISessionRepository, ConsentDeniedException, InvalidPairingCodeException, SelfConnectionException | implemented |
 | RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | implemented |
 | RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, DesktopScreenFrameSource, SimulatedDesktopFrameSource, FramePool, FrameLease | implemented |
-| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent | implemented |
+| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent, InputActionKind, Win32DesktopInputDispatcher | implemented |
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel, ISignalingClient, TcpPeerTransportNode, PacketFrameCodec, SessionTelemetryTracker | implemented |
 | RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog, ISessionIndicator, UnattendedAccessPolicy, PairingCode, PairingCodeGenerator, PairingCodeValidator, PairingCodeParser, SessionPairingGuard | implemented |
 | RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore, BoundedThumbnailCache, SessionTitleFormatter, RetentionSweeper | implemented |
@@ -42,7 +42,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
-| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
+| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, ActiveSessionBanner, LiveFrameCanvasRenderer, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
 | backend | Signaling and relay in Go | Server, PeerRegistry, PairingStore, Hub, CiphertextRelay | implemented |
 
 ## 3. Architecture Decisions
@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | fix | Fix High-DPI physical screen capture bounds, chat drawer label/session state bugs, live stage feedback re-localization, seeder thumbnail opt-out guard, autostart manifest persistence, and system tray/window icon coordinator | RemoteDesk.Capture, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-11-01 | pending | feat | Add TeamViewer-style bottom-right connected peer widget, 1280x720 HD live remote stage with self-capture exclusion, 0ms local cursor/drag overlay, and Win32 background window mouse/drag/wheel/key input dispatch | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |
+| 2026-10-31 | c1f8335 | fix | Fix High-DPI physical screen capture bounds, chat drawer label/session state bugs, live stage feedback re-localization, seeder thumbnail opt-out guard, autostart manifest persistence, and system tray/window icon coordinator | RemoteDesk.Capture, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 2037322 | fix | Replace open SVG icons with closed 2D filled contours, add Win32 GDI screen capture, fix 1050px responsive layouts and chat drawer, and wire extension contributions and settings | RemoteDesk.Capture, RemoteDesk.Desktop, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 64bef0b | fix | Fix compact rail alignment, responsive breakpoints, persistent P2P channels, localized audit/extensions, keyboard/clipboard sync, and pointer coordinate mapping | RemoteDesk.Desktop, RemoteDesk.Security, RemoteDesk.Localization, locales/, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 09a9ab1 | feat | Fix responsive layouts, live session promotion, pairing/reconnect/consent bugs, P2P transport wiring, session search, and trusted peer revocation | RemoteDesk.Desktop, RemoteDesk.Security, RemoteDesk.Capture, RemoteDesk.Domain.Tests, backend/ |

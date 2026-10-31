@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
 using RemoteDesk.Domain;
 
 namespace RemoteDesk.Capture;
@@ -6,7 +8,10 @@ public sealed class SimulatedDesktopFrameSource(FramePool framePool) : IFrameSou
 {
     public const int DefaultWidth = 320;
     public const int DefaultHeight = 180;
+    public const int LiveWidth = 1280;
+    public const int LiveHeight = 720;
     public const int BytesPerPixel = 4;
+    private const int ScaleFactor = 4;
     private int _frameCounter;
 
     public Task<FrameLease> CaptureFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
@@ -17,10 +22,57 @@ public sealed class SimulatedDesktopFrameSource(FramePool framePool) : IFrameSou
         return Task.FromResult(lease);
     }
 
+    public Task<FrameLease> CaptureLiveFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var lease = framePool.Rent(LiveWidth * LiveHeight * BytesPerPixel);
+        RenderLiveScene(lease.Memory.Span, sessionId);
+        return Task.FromResult(lease);
+    }
+
     public void RenderScene(Span<byte> buffer, SessionId sessionId)
     {
         var tick = Interlocked.Increment(ref _frameCounter);
         RenderDesktopScene(buffer, sessionId, tick);
+    }
+
+    public void RenderLiveScene(Span<byte> buffer, SessionId sessionId)
+    {
+        var smallLen = DefaultWidth * DefaultHeight * BytesPerPixel;
+        var rented = ArrayPool<byte>.Shared.Rent(smallLen);
+        try
+        {
+            var smallSpan = rented.AsSpan(0, smallLen);
+            RenderScene(smallSpan, sessionId);
+            UpscaleSceneToLive(smallSpan, buffer);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
+
+    private static void UpscaleSceneToLive(ReadOnlySpan<byte> srcBytes, Span<byte> dstBytes)
+    {
+        var srcPixels = MemoryMarshal.Cast<byte, uint>(srcBytes);
+        var dstPixels = MemoryMarshal.Cast<byte, uint>(dstBytes);
+        for (var y = 0; y < DefaultHeight; y++)
+        {
+            UpscaleRowQuad(srcPixels.Slice(y * DefaultWidth, DefaultWidth), dstPixels, y * ScaleFactor);
+        }
+    }
+
+    private static void UpscaleRowQuad(ReadOnlySpan<uint> srcRow, Span<uint> dstPixels, int dstStartY)
+    {
+        var firstRow = dstPixels.Slice(dstStartY * LiveWidth, LiveWidth);
+        for (var x = 0; x < DefaultWidth; x++)
+        {
+            firstRow.Slice(x * ScaleFactor, ScaleFactor).Fill(srcRow[x]);
+        }
+
+        firstRow.CopyTo(dstPixels.Slice((dstStartY + 1) * LiveWidth, LiveWidth));
+        firstRow.CopyTo(dstPixels.Slice((dstStartY + 2) * LiveWidth, LiveWidth));
+        firstRow.CopyTo(dstPixels.Slice((dstStartY + 3) * LiveWidth, LiveWidth));
     }
 
     private static void RenderDesktopScene(Span<byte> buffer, SessionId sessionId, int tick)

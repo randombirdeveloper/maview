@@ -62,6 +62,35 @@ public sealed class DesktopShellAndCaptureTests
     }
 
     [Fact]
+    public async Task CaptureLiveFrameAndInjectPointer_WhenFullControlActive_RendersHighResOverlayAndMapsCoordinates()
+    {
+        Avalonia.Skia.SkiaPlatform.Initialize();
+        var ct = TestContext.Current.CancellationToken;
+        var pool = new FramePool();
+        var fallback = new SimulatedDesktopFrameSource(pool);
+        var source = new DesktopScreenFrameSource(pool, fallback);
+        var renderer = new LiveFrameCanvasRenderer();
+        using (var lease = await source.CaptureLiveFrameAsync(SessionId.CreateNew(), ct))
+        {
+            pool.ActiveBufferCount.ShouldBe(1);
+            lease.Memory.Length.ShouldBe(
+                DesktopScreenFrameSource.LiveWidth *
+                DesktopScreenFrameSource.LiveHeight *
+                SimulatedDesktopFrameSource.BytesPerPixel);
+            renderer.UpdateFrame(lease.Memory.Span, (640, 360), (true, 200, 150, true));
+            renderer.RedrawOverlay((700, 420), (false, 200, 150, false));
+        }
+
+        var mappedCenter = Win32DesktopInputDispatcher.MapToScreen((640, 360), (1280, 720), (1920, 1080));
+        var mappedClamped = Win32DesktopInputDispatcher.MapToScreen((-20, 9999), (1280, 720), (1920, 1080));
+        pool.ActiveBufferCount.ShouldBe(0);
+        renderer.Bitmap.PixelSize.Width.ShouldBe(DesktopScreenFrameSource.LiveWidth);
+        renderer.Bitmap.PixelSize.Height.ShouldBe(DesktopScreenFrameSource.LiveHeight);
+        mappedCenter.ShouldBe((960, 540));
+        mappedClamped.ShouldBe((0, 1079));
+    }
+
+    [Fact]
     public async Task ToggleExtensionAsync_ExtensionCatalogBootstrapper_UpdatesContributionRegistryAndAvailability()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -126,11 +155,17 @@ public sealed class DesktopShellAndCaptureTests
                 "739 104 825",
                 $"Mvw-{controller.CurrentPairingCode.Value}",
                 ct);
+            var pointerOk = controller.TryInjectPointer((500, 300), InputActionKind.LeftButtonDrag);
+            var keyOk = controller.TryInjectKey(65, isKeyDown: true);
+            var cursorAfterDrag = controller.LastCursorPosition;
             var sleepGuardedDuringSession = controller.IsPreventSleepActive;
             await controller.DisconnectActiveAsync(ct);
             var entries = await auditLog.ReadAllAsync(ct);
 
             started.ShouldBeTrue();
+            pointerOk.ShouldBeTrue();
+            keyOk.ShouldBeTrue();
+            cursorAfterDrag.ShouldBe((500, 300));
             sleepGuardedDuringSession.ShouldBeTrue();
             controller.IsPreventSleepActive.ShouldBeFalse();
             controller.WasLockedOnLastDisconnect.ShouldBeTrue();

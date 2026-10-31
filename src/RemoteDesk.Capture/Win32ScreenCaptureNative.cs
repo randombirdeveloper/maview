@@ -4,14 +4,22 @@ using System.Runtime.InteropServices;
 
 namespace RemoteDesk.Capture;
 
-internal static class Win32ScreenCaptureNative
+public static class Win32ScreenCaptureNative
 {
     private const int SmCxScreen = 0;
     private const int SmCyScreen = 1;
     private const int DesktopVertRes = 117;
     private const int DesktopHorzRes = 118;
+    private const int StretchColorOnColor = 3;
     private const int StretchHalftone = 4;
     private const int SrcCopy = 0x00CC0020;
+    private const uint WdaNone = 0x00000000;
+    private const uint WdaExcludeFromCapture = 0x00000011;
+
+    public static bool SetWindowCaptureExclusion(IntPtr hWnd, bool exclude) =>
+        OperatingSystem.IsWindows() &&
+        hWnd != IntPtr.Zero &&
+        SetWindowDisplayAffinity(hWnd, exclude ? WdaExcludeFromCapture : WdaNone);
 
     public static bool TryCaptureBgra32(Span<byte> destination, int width, int height)
     {
@@ -58,7 +66,7 @@ internal static class Win32ScreenCaptureNative
         var hOld = SelectObject(hdcMem, hBitmap);
         try
         {
-            _ = SetStretchBltMode(hdcMem, StretchHalftone);
+            _ = SetStretchBltMode(hdcMem, dims.Width >= 1280 ? StretchColorOnColor : StretchHalftone);
             _ = SetBrushOrgEx(hdcMem, 0, 0, IntPtr.Zero);
             var bltOk = StretchBlt(hdcMem, 0, 0, dims.Width, dims.Height, hdcScreen, 0, 0, dims.ScreenW, dims.ScreenH, SrcCopy);
             return bltOk && ReadBitmapBits(hdcMem, hBitmap, (dims.Width, dims.Height), destination);
@@ -108,18 +116,15 @@ internal static class Win32ScreenCaptureNative
 
     private static bool NormalizeAlphaAndVerifyNonEmpty(Span<byte> bgra)
     {
-        var hasContent = false;
-        for (var i = 0; i < bgra.Length; i += 4)
+        var pixels = MemoryMarshal.Cast<byte, uint>(bgra);
+        uint rgbMask = 0;
+        for (var i = 0; i < pixels.Length; i++)
         {
-            if ((bgra[i] | bgra[i + 1] | bgra[i + 2]) != 0)
-            {
-                hasContent = true;
-            }
-
-            bgra[i + 3] = 255;
+            rgbMask |= pixels[i] & 0x00FFFFFFu;
+            pixels[i] |= 0xFF000000u;
         }
 
-        return hasContent;
+        return rgbMask != 0;
     }
 
     private static void CleanupGdiObjects(IntPtr hdcMem, IntPtr hBitmap, IntPtr hOld)
@@ -139,6 +144,11 @@ internal static class Win32ScreenCaptureNative
             _ = DeleteDC(hdcMem);
         }
     }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("user32.dll", ExactSpelling = true)]
