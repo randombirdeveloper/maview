@@ -4,6 +4,8 @@ namespace RemoteDesk.Desktop.Infrastructure;
 
 internal static class AvaloniaKeyMapper
 {
+    private const string ShiftedDigits = ")!@#$%^&*(";
+
     public static int ToVirtualKey(Key key)
     {
         if (key is >= Key.A and <= Key.Z)
@@ -25,6 +27,63 @@ internal static class AvaloniaKeyMapper
             ? 0x70 + (key - Key.F1)
             : MapNavigationOrControlKey(key);
     }
+
+    public static bool IsCtrlShortcut(KeyModifiers modifiers) =>
+        modifiers.HasFlag(KeyModifiers.Control) && !modifiers.HasFlag(KeyModifiers.Alt);
+
+    public static int ResolveCharacterCode(Key key, KeyModifiers modifiers, string? keySymbol = null)
+    {
+        if (IsCtrlShortcut(modifiers) ||
+            (modifiers.HasFlag(KeyModifiers.Alt) && !modifiers.HasFlag(KeyModifiers.Control)))
+        {
+            return 0;
+        }
+
+        if (!string.IsNullOrEmpty(keySymbol) && keySymbol.Length == 1 &&
+            keySymbol[0] >= 0x20 && keySymbol[0] != 0x7F)
+        {
+            return keySymbol[0];
+        }
+
+        return MapFallbackCharacter(key, modifiers.HasFlag(KeyModifiers.Shift));
+    }
+
+    private static int MapFallbackCharacter(Key key, bool shifted)
+    {
+        if (key is >= Key.A and <= Key.Z)
+        {
+            return (shifted ? 'A' : 'a') + (key - Key.A);
+        }
+
+        if (key is >= Key.D0 and <= Key.D9)
+        {
+            return shifted ? ShiftedDigits[key - Key.D0] : '0' + (key - Key.D0);
+        }
+
+        if (key is >= Key.NumPad0 and <= Key.NumPad9)
+        {
+            return '0' + (key - Key.NumPad0);
+        }
+
+        return key == Key.Space ? ' ' : MapOemCharacter(key, shifted);
+    }
+
+    private static int MapOemCharacter(Key key, bool shifted) =>
+        key switch
+        {
+            Key.OemSemicolon => shifted ? ':' : ';',
+            Key.OemPlus => shifted ? '+' : '=',
+            Key.OemComma => shifted ? '<' : ',',
+            Key.OemMinus => shifted ? '_' : '-',
+            Key.OemPeriod => shifted ? '>' : '.',
+            Key.OemQuestion => shifted ? '?' : '/',
+            Key.OemTilde => shifted ? '~' : '`',
+            Key.OemOpenBrackets => shifted ? '{' : '[',
+            Key.OemPipe => shifted ? '|' : '\\',
+            Key.OemCloseBrackets => shifted ? '}' : ']',
+            Key.OemQuotes => shifted ? '"' : '\'',
+            _ => 0
+        };
 
     private static int MapNavigationOrControlKey(Key key) =>
         key switch

@@ -108,10 +108,13 @@ internal sealed class ActiveSessionController
             ViewportHeight = DesktopScreenFrameSource.LiveHeight
         });
 
-    public bool TryInjectKey(int keyCode, bool isKeyDown) =>
+    public bool TryInjectKey(int keyCode, bool isKeyDown, (int CharCode, bool Shift, bool Ctrl) keyMeta = default) =>
         TryInjectEvent(new InputEvent(LastCursorPosition.X, LastCursorPosition.Y, keyCode)
         {
             ActionKind = isKeyDown ? InputActionKind.KeyDown : InputActionKind.KeyUp,
+            CharacterCode = keyMeta.CharCode,
+            IsShiftDown = keyMeta.Shift,
+            IsControlDown = keyMeta.Ctrl,
             ViewportWidth = DesktopScreenFrameSource.LiveWidth,
             ViewportHeight = DesktopScreenFrameSource.LiveHeight
         });

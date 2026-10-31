@@ -152,8 +152,11 @@ internal sealed class ActiveSessionBanner : Border
     {
         _collapseBtn.Click += (_, _) => ToggleCollapsed();
         _openStageBtn.Click += (_, _) => _onOpenStage?.Invoke();
-        _accessBadge.PointerPressed += async (_, _) =>
+        _accessBadge.PointerPressed += async (_, e) =>
+        {
+            e.Handled = true;
             await _controller.ToggleActiveAccessLevelAsync(CancellationToken.None).ConfigureAwait(true);
+        };
         _disconnectBtn.Click += async (_, _) =>
             await _controller.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
     }

@@ -22,7 +22,6 @@ internal sealed class MainWindow : Window
     private readonly SessionBootstrapSeeder _seeder;
     private readonly WindowTrayCoordinator _trayCoordinator;
     private readonly SidebarPanel _sidebar;
-    private readonly ActiveSessionBanner _activeBanner;
     private readonly ActiveSessionWidgetWindow _desktopWidget;
     private readonly ConnectWorkspacePanel _connectPanel;
     private readonly LiveSessionStagePanel _liveStagePanel;
@@ -57,7 +56,6 @@ internal sealed class MainWindow : Window
         _headerBadge.Child = _shieldBadgeIcon;
         _topHeaderGrid = BuildTopHeaderGrid();
         _themeStudioModal = new ThemeStudioModal(services.Localization, services.ThemeService, RefreshAll);
-        _activeBanner = new ActiveSessionBanner(sessionController, OpenLiveStageFromWidget);
         _desktopWidget = new ActiveSessionWidgetWindow(sessionController, OpenLiveStageFromWidget);
         _sidebar = new SidebarPanel(SwitchTab, TriggerIncomingSimulation);
         _connectPanel = new ConnectWorkspacePanel(sessionController, services.Preferences, () => SwitchTab(LiveStageTabIndex));
@@ -101,7 +99,7 @@ internal sealed class MainWindow : Window
         PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) { _trayCoordinator.SyncTaskbarVisibility(); } };
         Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
         Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
-        Closed += (_, _) => { _desktopWidget.Close(); _sessionController.AttachHostWindow(IntPtr.Zero); localeSub.Dispose(); themeSub.Dispose(); };
+        Closed += (_, _) => { _desktopWidget.Shutdown(); _sessionController.AttachHostWindow(IntPtr.Zero); localeSub.Dispose(); themeSub.Dispose(); };
     }
 
     private void OpenLiveStageFromWidget()
@@ -121,7 +119,6 @@ internal sealed class MainWindow : Window
         var marginX = windowWidth < 900 ? 18.0 : 30.0;
         _contentStack.Margin = new Thickness(marginX, 22);
         var contentWidth = Math.Max(360.0, windowWidth - sidebarWidth - (marginX * 2));
-        _activeBanner.ApplyResponsiveLayout(contentWidth);
         _connectPanel.ApplyResponsiveLayout(contentWidth);
         _liveStagePanel.ApplyResponsiveLayout(Math.Max(360.0, windowWidth - sidebarWidth - 32.0));
         _historyPanel.ApplyResponsiveLayout(contentWidth);
@@ -150,7 +147,7 @@ internal sealed class MainWindow : Window
         Grid.SetColumn(_liveStagePanel, 1);
         mainGrid.Children.AddRange([_sidebar, contentScroll, _liveStagePanel]);
         var rootLayer = new Grid();
-        rootLayer.Children.AddRange([mainGrid, _activeBanner, _themeStudioModal, _modalOverlay]);
+        rootLayer.Children.AddRange([mainGrid, _themeStudioModal, _modalOverlay]);
         return rootLayer;
     }
 
@@ -248,7 +245,6 @@ internal sealed class MainWindow : Window
         var isOnStageTab = _activeTabIndex == LiveStageTabIndex;
         ApplyHeaderTheme(theme);
         _trayCoordinator.Refresh(theme);
-        _activeBanner.RefreshBanner(loc, theme, isOnStageTab);
         _desktopWidget.SyncWidget(loc, theme, isOnStageTab);
         _sidebar.ApplyTheme(theme, isActive);
         _connectPanel.RefreshPanel(loc, theme);

@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using RemoteDesk.Desktop.Infrastructure;
+using RemoteDesk.Domain;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Theming.Composition;
 
@@ -16,6 +17,9 @@ internal sealed class ActiveSessionWidgetWindow : Window
     private const int ScreenMargin = 18;
     private readonly ActiveSessionController _controller;
     private readonly ActiveSessionBanner _banner;
+    private SessionId? _activeSessionId;
+    private bool _isUserMoved;
+    private bool _allowShutdown;
 
     public ActiveSessionWidgetWindow(ActiveSessionController controller, Action onOpenStage)
     {
@@ -23,9 +27,11 @@ internal sealed class ActiveSessionWidgetWindow : Window
         ArgumentNullException.ThrowIfNull(onOpenStage);
         _controller = controller;
         _banner = new ActiveSessionBanner(controller, onOpenStage);
-        _banner.ConfigureAsFloatingWidget(ScheduleBottomRightAnchor);
+        _banner.ConfigureAsFloatingWidget(ScheduleBottomRightAnchorIfPinned);
         ConfigureFloatingShell();
     }
+
+    public bool IsUserMoved => _isUserMoved;
 
     public static (int X, int Y) CalculateBottomRightPosition(
         (int X, int Y, int Width, int Height) workArea,
@@ -41,18 +47,35 @@ internal sealed class ActiveSessionWidgetWindow : Window
         return (clampedX, clampedY);
     }
 
+    public void MarkUserMoved() => _isUserMoved = true;
+
+    public void Shutdown()
+    {
+        _allowShutdown = true;
+        Close();
+    }
+
     public void SyncWidget(ILocalizer localizer, ThemeDefinition theme, bool isOnStageTab)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(theme);
         _banner.RefreshBanner(localizer, theme, isOnStageTab);
-        if (_controller.ActiveSession is null)
+        var session = _controller.ActiveSession;
+        if (session is null)
         {
+            _activeSessionId = null;
+            _isUserMoved = false;
             HideIfVisible();
             return;
         }
 
-        ShowAndAnchor();
+        if (_activeSessionId != session.Id)
+        {
+            _activeSessionId = session.Id;
+            _isUserMoved = false;
+        }
+
+        ShowAndAnchorIfNeeded();
     }
 
     private void ConfigureFloatingShell()
@@ -67,8 +90,9 @@ internal sealed class ActiveSessionWidgetWindow : Window
         Background = Brushes.Transparent;
         Content = _banner;
         Opened += OnWidgetOpened;
-        SizeChanged += (_, _) => AnchorToBottomRight();
+        SizeChanged += (_, _) => { if (!_isUserMoved) { AnchorToBottomRight(); } };
         PointerPressed += OnWidgetPointerPressed;
+        Closing += OnWidgetClosing;
     }
 
     private void OnWidgetOpened(object? sender, EventArgs e)
@@ -79,25 +103,38 @@ internal sealed class ActiveSessionWidgetWindow : Window
             _controller.AttachHostWindow(handle);
         }
 
-        AnchorToBottomRight();
+        if (!_isUserMoved)
+        {
+            AnchorToBottomRight();
+        }
     }
 
     private void OnWidgetPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        if (!e.Handled && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
+            _isUserMoved = true;
             BeginMoveDrag(e);
         }
     }
 
-    private void ShowAndAnchor()
+    private void OnWidgetClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (!_allowShutdown)
+        {
+            e.Cancel = true;
+            HideIfVisible();
+        }
+    }
+
+    private void ShowAndAnchorIfNeeded()
     {
         if (!IsVisible)
         {
             Show();
         }
 
-        ScheduleBottomRightAnchor();
+        ScheduleBottomRightAnchorIfPinned();
     }
 
     private void HideIfVisible()
@@ -108,8 +145,13 @@ internal sealed class ActiveSessionWidgetWindow : Window
         }
     }
 
-    private void ScheduleBottomRightAnchor() =>
-        Dispatcher.UIThread.Post(AnchorToBottomRight, DispatcherPriority.Loaded);
+    private void ScheduleBottomRightAnchorIfPinned()
+    {
+        if (!_isUserMoved)
+        {
+            Dispatcher.UIThread.Post(AnchorToBottomRight, DispatcherPriority.Loaded);
+        }
+    }
 
     private void AnchorToBottomRight()
     {

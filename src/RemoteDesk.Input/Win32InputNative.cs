@@ -146,43 +146,49 @@ internal static class Win32InputNative
         }
     }
 
-    public static void PostKeyMessage(IntPtr targetHwnd, int keyCode, bool isDown)
+    public static void PostKeyMessage(IntPtr targetHwnd, int keyCode, bool isDown) =>
+        DispatchKeyboardEvent(targetHwnd, new InputEvent(0, 0, keyCode) { ActionKind = isDown ? InputActionKind.KeyDown : InputActionKind.KeyUp }, (false, false));
+
+    public static void DispatchKeyboardEvent(IntPtr targetHwnd, InputEvent inputEvent, (bool Shift, bool Ctrl) modifiers)
     {
-        if (targetHwnd == IntPtr.Zero || keyCode <= 0) { return; }
-        _ = PostMessageW(targetHwnd, WmSetFocus, IntPtr.Zero, IntPtr.Zero);
-        _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(keyCode), IntPtr.Zero);
-        if (isDown && TryMapVirtualKeyToChar(keyCode, out var charCode))
+        if (targetHwnd == IntPtr.Zero) { return; }
+        var isDown = inputEvent.ActionKind == InputActionKind.KeyDown;
+        if (modifiers.Ctrl) { DispatchCtrlCombination(targetHwnd, inputEvent.KeyCode, isDown); return; }
+        var charCode = ResolveEventCharCode(inputEvent, modifiers.Shift);
+        if (charCode > 0)
         {
-            _ = PostMessageW(targetHwnd, WmChar, new IntPtr(charCode), IntPtr.Zero);
+            if (isDown) { _ = PostMessageW(targetHwnd, WmChar, new IntPtr(charCode), new IntPtr(1)); }
+            return;
+        }
+
+        if (inputEvent.KeyCode > 0)
+        {
+            var lParam = new IntPtr(isDown ? 1 : unchecked((int)0xC0000001));
+            _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(inputEvent.KeyCode), lParam);
         }
     }
 
-    public static bool TryMapVirtualKeyToChar(int vkCode, out int charCode)
-    {
-        if (vkCode is >= 0x41 and <= 0x5A) { charCode = vkCode + 32; return true; }
-        if (vkCode is >= 0x60 and <= 0x69) { charCode = 0x30 + (vkCode - 0x60); return true; }
-        var isDirectAscii = vkCode is (>= 0x30 and <= 0x39) or 0x20 or 0x08 or 0x09 or 0x0D;
-        charCode = isDirectAscii ? vkCode : MapPunctuationChar(vkCode);
-        return charCode != 0;
-    }
+    public static bool TryMapVirtualKeyToChar(int vkCode, out int charCode) =>
+        Win32KeyboardMapper.TryMapVirtualKeyToChar(vkCode, shiftPressed: false, out charCode);
 
-    private static int MapPunctuationChar(int vkCode) =>
-        vkCode switch
+    public static bool TryMapVirtualKeyToChar(int vkCode, bool shiftPressed, out int charCode) =>
+        Win32KeyboardMapper.TryMapVirtualKeyToChar(vkCode, shiftPressed, out charCode);
+
+    private static int ResolveEventCharCode(InputEvent inputEvent, bool shiftPressed) =>
+        inputEvent.CharacterCode > 0
+            ? inputEvent.CharacterCode
+            : (Win32KeyboardMapper.TryMapVirtualKeyToChar(inputEvent.KeyCode, shiftPressed, out var mapped) ? mapped : 0);
+
+    private static void DispatchCtrlCombination(IntPtr targetHwnd, int keyCode, bool isDown)
+    {
+        if (isDown && Win32KeyboardMapper.TryResolveCtrlCommand(keyCode, out var cmd))
         {
-            0x6A => '*',
-            0x6B or 0xBB => '=',
-            0x6D or 0xBD => '-',
-            0x6E or 0xBE => '.',
-            0x6F or 0xBF => '/',
-            0xBA => ';',
-            0xBC => ',',
-            0xC0 => '`',
-            0xDB => '[',
-            0xDC => '\\',
-            0xDD => ']',
-            0xDE => '\'',
-            _ => 0
-        };
+            _ = PostMessageW(targetHwnd, cmd.Msg, cmd.WParam, cmd.LParam);
+            return;
+        }
+
+        if (keyCode > 0) { _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(keyCode), IntPtr.Zero); }
+    }
 
     private static bool IsCandidateWindowAtPoint(IntPtr hwnd, (IntPtr ExcludedHwnd, uint ExcludedPid) filter, (int X, int Y) screenPt)
     {
@@ -218,75 +224,59 @@ internal static class Win32InputNative
         public int Bottom;
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     private static extern int GetSystemMetrics(int nIndex);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     private static extern IntPtr GetTopWindow(IntPtr hWnd);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     private static extern int GetWindowLongW(IntPtr hWnd, int nIndex);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowVisible(IntPtr hWnd);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowEnabled(IntPtr hWnd);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr hWnd);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsZoomed(IntPtr hWnd);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect lpRect);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ScreenToClient(IntPtr hWnd, ref NativePoint lpPoint);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     private static extern IntPtr ChildWindowFromPointEx(IntPtr hwndParent, NativePoint pt, uint uFlags);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     private static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("dwmapi.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("dwmapi.dll", ExactSpelling = true)]
     private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
 }

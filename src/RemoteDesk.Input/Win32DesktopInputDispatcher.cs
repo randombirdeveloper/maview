@@ -2,20 +2,34 @@ namespace RemoteDesk.Input;
 
 internal sealed class Win32DesktopInputDispatcher
 {
-    private IntPtr _excludedHwnd;
+    private readonly HashSet<IntPtr> _excludedWindows = [];
+    private IntPtr _primaryExcludedHwnd;
     private IntPtr _dragWindow;
     private IntPtr _activeControl;
+    private IntPtr _focusedControl;
+    private bool _isShiftDown;
+    private bool _isCtrlDown;
     private (int X, int Y) _dragStartScreen;
     private (int Left, int Top) _dragWindowOrigin;
 
     public bool IsWindowDragActive => _dragWindow != IntPtr.Zero;
+    public IntPtr PrimaryExcludedWindow => _primaryExcludedHwnd;
+    public IntPtr ActiveControl => _activeControl;
 
     public void AttachExcludedWindow(IntPtr windowHandle)
     {
-        _excludedHwnd = windowHandle;
         if (windowHandle == IntPtr.Zero)
         {
+            _excludedWindows.Clear();
+            _primaryExcludedHwnd = IntPtr.Zero;
             ResetDragState();
+            return;
+        }
+
+        _ = _excludedWindows.Add(windowHandle);
+        if (_primaryExcludedHwnd == IntPtr.Zero)
+        {
+            _primaryExcludedHwnd = windowHandle;
         }
     }
 
@@ -23,6 +37,19 @@ internal sealed class Win32DesktopInputDispatcher
     {
         _dragWindow = IntPtr.Zero;
         _activeControl = IntPtr.Zero;
+        _focusedControl = IntPtr.Zero;
+        _isShiftDown = false;
+        _isCtrlDown = false;
+    }
+
+    public void SelectActiveControl(IntPtr rootHwnd, IntPtr controlHwnd)
+    {
+        _activeControl = controlHwnd;
+        if (controlHwnd != IntPtr.Zero && _focusedControl != controlHwnd)
+        {
+            Win32InputNative.ActivateTargetControl(rootHwnd, controlHwnd);
+            _focusedControl = controlHwnd;
+        }
     }
 
     public static (int X, int Y) MapToScreen(
@@ -48,7 +75,7 @@ internal sealed class Win32DesktopInputDispatcher
     public void DispatchIfActive(InputEvent inputEvent)
     {
         if (!OperatingSystem.IsWindows() ||
-            _excludedHwnd == IntPtr.Zero ||
+            _primaryExcludedHwnd == IntPtr.Zero ||
             inputEvent.ActionKind == InputActionKind.KeyOrButton)
         {
             return;
@@ -82,13 +109,8 @@ internal sealed class Win32DesktopInputDispatcher
 
     private void DispatchSecondaryAction(InputEvent inputEvent, (int X, int Y) screenPt)
     {
-        var rootHwnd = Win32InputNative.FindTopWindowBehind(_excludedHwnd, screenPt);
+        var rootHwnd = Win32InputNative.FindTopWindowBehind(_primaryExcludedHwnd, screenPt);
         var target = Win32InputNative.ResolveChildControl(rootHwnd, screenPt);
-        if (target != IntPtr.Zero)
-        {
-            _activeControl = target;
-        }
-
         switch (inputEvent.ActionKind)
         {
             case InputActionKind.PointerMove:
@@ -98,39 +120,52 @@ internal sealed class Win32DesktopInputDispatcher
                 HandleDoubleClick(rootHwnd, target, screenPt);
                 break;
             case InputActionKind.RightButtonDown:
-                Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _excludedHwnd);
-                Win32InputNative.ActivateTargetControl(rootHwnd, target);
+                Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _primaryExcludedHwnd);
+                SelectActiveControl(rootHwnd, target);
                 Win32InputNative.PostClientMouseMessage(target, screenPt, (Win32InputNative.WmRButtonDown, Win32InputNative.MkRButton));
                 break;
             case InputActionKind.RightButtonUp:
-                Win32InputNative.PostClientMouseMessage(target, screenPt, (Win32InputNative.WmRButtonUp, IntPtr.Zero));
+                Win32InputNative.PostClientMouseMessage(target != IntPtr.Zero ? target : _activeControl, screenPt, (Win32InputNative.WmRButtonUp, IntPtr.Zero));
                 break;
             default:
-                DispatchWheelOrKey(inputEvent, screenPt, target);
+                DispatchWheelOrKey(inputEvent, screenPt, (rootHwnd, target));
                 break;
         }
     }
 
-    private void DispatchWheelOrKey(InputEvent inputEvent, (int X, int Y) screenPt, IntPtr target)
+    private void DispatchWheelOrKey(InputEvent inputEvent, (int X, int Y) screenPt, (IntPtr Root, IntPtr Target) resolved)
     {
-        var keyTarget = _activeControl != IntPtr.Zero ? _activeControl : target;
         if (inputEvent.ActionKind == InputActionKind.MouseWheel)
         {
-            Win32InputNative.PostWheelMessage(keyTarget, screenPt, inputEvent.WheelDelta);
+            var wheelTarget = resolved.Target != IntPtr.Zero ? resolved.Target : _activeControl;
+            Win32InputNative.PostWheelMessage(wheelTarget, screenPt, inputEvent.WheelDelta);
             return;
         }
 
-        var isKeyDown = inputEvent.ActionKind == InputActionKind.KeyDown;
-        if (isKeyDown || inputEvent.ActionKind == InputActionKind.KeyUp)
+        if (inputEvent.ActionKind is InputActionKind.KeyDown or InputActionKind.KeyUp)
         {
-            Win32InputNative.PostKeyMessage(keyTarget, inputEvent.KeyCode, isKeyDown);
+            DispatchKeyboardToActive(inputEvent, resolved);
         }
+    }
+
+    private void DispatchKeyboardToActive(InputEvent inputEvent, (IntPtr Root, IntPtr Target) resolved)
+    {
+        var isKeyDown = inputEvent.ActionKind == InputActionKind.KeyDown;
+        if (inputEvent.KeyCode == 0x10) { _isShiftDown = isKeyDown; }
+        if (inputEvent.KeyCode == 0x11) { _isCtrlDown = isKeyDown; }
+        if (_activeControl == IntPtr.Zero && resolved.Target != IntPtr.Zero)
+        {
+            SelectActiveControl(resolved.Root, resolved.Target);
+        }
+
+        var modifiers = (inputEvent.IsShiftDown || _isShiftDown, inputEvent.IsControlDown || _isCtrlDown);
+        Win32InputNative.DispatchKeyboardEvent(_activeControl, inputEvent, modifiers);
     }
 
     private void HandleLeftDown((int X, int Y) screenPt)
     {
-        var rootHwnd = Win32InputNative.FindTopWindowBehind(_excludedHwnd, screenPt);
-        Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _excludedHwnd);
+        var rootHwnd = Win32InputNative.FindTopWindowBehind(_primaryExcludedHwnd, screenPt);
+        Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _primaryExcludedHwnd);
         var hitCode = Win32InputNative.HitTestWindow(rootHwnd, screenPt);
         if (Win32InputNative.TryDispatchWindowCommand(rootHwnd, hitCode))
         {
@@ -148,8 +183,7 @@ internal sealed class Win32DesktopInputDispatcher
         }
 
         _dragWindow = IntPtr.Zero;
-        _activeControl = Win32InputNative.ResolveChildControl(rootHwnd, screenPt);
-        Win32InputNative.ActivateTargetControl(rootHwnd, _activeControl);
+        SelectActiveControl(rootHwnd, Win32InputNative.ResolveChildControl(rootHwnd, screenPt));
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmMouseMove, IntPtr.Zero));
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmLButtonDown, Win32InputNative.MkLButton));
     }
@@ -166,7 +200,7 @@ internal sealed class Win32DesktopInputDispatcher
 
         var target = _activeControl != IntPtr.Zero
             ? _activeControl
-            : Win32InputNative.ResolveTargetControl(_excludedHwnd, screenPt);
+            : Win32InputNative.ResolveTargetControl(_primaryExcludedHwnd, screenPt);
         Win32InputNative.PostClientMouseMessage(
             target,
             screenPt,
@@ -183,14 +217,14 @@ internal sealed class Win32DesktopInputDispatcher
 
         var target = _activeControl != IntPtr.Zero
             ? _activeControl
-            : Win32InputNative.ResolveTargetControl(_excludedHwnd, screenPt);
+            : Win32InputNative.ResolveTargetControl(_primaryExcludedHwnd, screenPt);
         Win32InputNative.PostClientMouseMessage(
             target,
             screenPt,
             (Win32InputNative.WmLButtonUp, IntPtr.Zero));
     }
 
-    private static void HandleDoubleClick(IntPtr rootHwnd, IntPtr target, (int X, int Y) screenPt)
+    private void HandleDoubleClick(IntPtr rootHwnd, IntPtr target, (int X, int Y) screenPt)
     {
         if (Win32InputNative.HitTestWindow(rootHwnd, screenPt) == Win32InputNative.HtCaption)
         {
@@ -198,13 +232,10 @@ internal sealed class Win32DesktopInputDispatcher
             return;
         }
 
+        SelectActiveControl(rootHwnd, target);
         Win32InputNative.PostClientMouseMessage(
             target,
             screenPt,
             (Win32InputNative.WmLButtonDblClk, Win32InputNative.MkLButton));
-        Win32InputNative.PostClientMouseMessage(
-            target,
-            screenPt,
-            (Win32InputNative.WmLButtonUp, IntPtr.Zero));
     }
 }
