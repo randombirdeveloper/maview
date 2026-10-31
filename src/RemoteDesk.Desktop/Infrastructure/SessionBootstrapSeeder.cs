@@ -1,4 +1,5 @@
 using RemoteDesk.Domain;
+using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security.Audit;
 using RemoteDesk.Sessions.Retention;
 
@@ -52,6 +53,11 @@ internal sealed class SessionBootstrapSeeder(DesktopAppServices services)
         SessionRecord session,
         CancellationToken cancellationToken)
     {
+        if (session.Thumbnail is null || !services.Preferences.GetFlag(CommonKeys.OptionCaptureThumbnail, true))
+        {
+            return false;
+        }
+
         var existingThumb = await services.ThumbnailStore.ReadVerifiedAsync(session.Id, cancellationToken).ConfigureAwait(true);
         if (!existingThumb.IsPlaceholder && !IsSyntheticFramePayload(existingThumb.Payload.Span))
         {

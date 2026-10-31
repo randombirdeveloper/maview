@@ -23,11 +23,11 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private readonly HostIdentityCard _hostCard;
     private readonly LiveSessionStagePanel _liveStage;
     private readonly Grid _topCardsGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 22, RowSpacing = 18 };
-    private readonly Border _remoteCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(24), BorderThickness = new Thickness(1) };
+    private readonly Border _remoteCard = new() { CornerRadius = new CornerRadius(16), Padding = new Thickness(20), BorderThickness = new Thickness(1) };
     private readonly Border _statusBanner = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), IsVisible = false };
     private readonly TextBlock _statusBannerText = new() { FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _remoteTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _remoteSubtitle = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _remoteTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _remoteSubtitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _quickPeersLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _connectLabel = new() { FontSize = 15, FontWeight = FontWeight.Bold };
     private readonly WrapPanel _quickPeersRow = new() { Orientation = Orientation.Horizontal };

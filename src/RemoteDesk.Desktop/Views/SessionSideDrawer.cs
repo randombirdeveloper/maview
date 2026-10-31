@@ -5,6 +5,7 @@ using Avalonia.Media;
 using RemoteDesk.Desktop.Controls;
 using RemoteDesk.Desktop.Icons;
 using RemoteDesk.Desktop.Infrastructure;
+using RemoteDesk.Domain;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Theming.Composition;
@@ -47,6 +48,8 @@ internal sealed class SessionSideDrawer : Border
 
     private readonly TextBlock _fileStatusText = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly List<(bool IsSelf, string RawText)> _chatHistory = [];
+    private SessionId? _lastSessionId;
+    private int _lastTransferStatusKind;
     private ILocalizer? _localizer;
     private ThemeDefinition? _theme;
 
@@ -73,6 +76,14 @@ internal sealed class SessionSideDrawer : Border
 
     public void RefreshDrawer(ILocalizer localizer, ThemeDefinition theme)
     {
+        var currentId = _controller.ActiveSession?.Id;
+        if (currentId != _lastSessionId)
+        {
+            _lastSessionId = currentId;
+            _chatHistory.Clear();
+            _lastTransferStatusKind = 0;
+        }
+
         UpdateSectionVisibility();
         ApplyLocalization(localizer);
         ApplyTheme(theme);
@@ -83,11 +94,12 @@ internal sealed class SessionSideDrawer : Border
         ArgumentNullException.ThrowIfNull(localizer);
         _localizer = localizer;
         _chatHeader.Text = localizer[CommonKeys.LiveChatHeader];
-        _chatInput.ConfigureText(_chatInput.Text, localizer[CommonKeys.LiveChatPlaceholder]);
+        _chatInput.ConfigureText(string.Empty, localizer[CommonKeys.LiveChatPlaceholder]);
         _sendChatBtn.Content = localizer[CommonKeys.LiveChatSend];
         _fileHeader.Text = localizer[CommonKeys.LiveFileHeader];
         _sendFileBtn.Content = localizer[CommonKeys.LiveFileSendSample];
         _syncClipboardBtn.Content = localizer[CommonKeys.LiveClipboardSync];
+        UpdateTransferStatusText(localizer);
         RebuildMessages();
     }
 
@@ -174,10 +186,8 @@ internal sealed class SessionSideDrawer : Border
         }
 
         await _controller.ExchangeChannelMessageAsync("FILE:diag-bundle.tar.zst:253952", CancellationToken.None).ConfigureAwait(true);
-        var sizeArgs = new Dictionary<string, object?>(StringComparer.Ordinal) { ["size"] = 248 };
-        var sizeText = _localizer.Format(CommonKeys.UnitKilobytes, sizeArgs);
-        var msgArgs = new Dictionary<string, object?>(StringComparer.Ordinal) { ["size"] = sizeText };
-        _fileStatusText.Text = _localizer.Format(CommonKeys.LiveFileTransferred, msgArgs);
+        _lastTransferStatusKind = 1;
+        UpdateTransferStatusText(_localizer);
     }
 
     private async Task SyncClipboardActionAsync()
@@ -194,8 +204,21 @@ internal sealed class SessionSideDrawer : Border
         var synced = await _controller.SyncClipboardAsync(clipText ?? string.Empty, CancellationToken.None).ConfigureAwait(true);
         if (!string.IsNullOrEmpty(synced))
         {
-            _fileStatusText.Text = _localizer[CommonKeys.LiveClipboardSynced];
+            _lastTransferStatusKind = 2;
+            UpdateTransferStatusText(_localizer);
         }
+    }
+
+    private void UpdateTransferStatusText(ILocalizer localizer)
+    {
+        if (_lastTransferStatusKind == 1)
+        {
+            var sizeText = localizer.Format(CommonKeys.UnitKilobytes, new Dictionary<string, object?>(StringComparer.Ordinal) { ["size"] = 248 });
+            _fileStatusText.Text = localizer.Format(CommonKeys.LiveFileTransferred, new Dictionary<string, object?>(StringComparer.Ordinal) { ["size"] = sizeText });
+            return;
+        }
+
+        _fileStatusText.Text = _lastTransferStatusKind == 2 ? localizer[CommonKeys.LiveClipboardSynced] : string.Empty;
     }
 
     private void RebuildMessages()

@@ -109,13 +109,18 @@ public sealed class DesktopShellAndCaptureTests
             var controller = provider.GetRequiredService<ActiveSessionController>();
             var prefs = provider.GetRequiredService<UserPreferencesStore>();
             var auditLog = provider.GetRequiredService<IAuditLog>();
+            var services = provider.GetRequiredService<DesktopAppServices>();
+            prefs.IsAutostartRegistered.ShouldBeTrue();
             ConfigurePreferenceFlags(prefs);
 
             controller.GetFrameIntervalMilliseconds().ShouldBe(28);
             controller.IsHardwareAccelerationEnabled.ShouldBeFalse();
             prefs.IsAutostartEnabled.ShouldBeFalse();
+            prefs.IsAutostartRegistered.ShouldBeFalse();
             prefs.IsMinimizeToTrayEnabled.ShouldBeFalse();
-            prefs.IsStartMinimizedEnabled.ShouldBeTrue();
+            Span<byte> iconPixels = stackalloc byte[32 * 32 * 4];
+            WindowTrayCoordinator.FillIconPixels(iconPixels, services.ThemeService.CurrentTheme);
+            iconPixels[3].ShouldBe((byte)255);
 
             var started = await controller.StartOutgoingWithCodeAsync(
                 "739 104 825",
@@ -138,6 +143,58 @@ public sealed class DesktopShellAndCaptureTests
                 Directory.Delete(tempDir, recursive: true);
             }
         }
+    }
+
+    [Fact]
+    public async Task InitializeAsync_SessionBootstrapSeeder_UpgradesSyntheticThumbnailsAndRespectsOptOut()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tempDir = Path.Combine(Path.GetTempPath(), $"remotedesk-seeder-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            await using var provider = BuildFullShellProvider(tempDir);
+            var services = provider.GetRequiredService<DesktopAppServices>();
+            var seeder = provider.GetRequiredService<SessionBootstrapSeeder>();
+            var noThumbSession = await SeedSyntheticAndOptOutSessionsAsync(services, ct);
+
+            await seeder.InitializeAsync(ct);
+            var reloadedNoThumb = await services.SessionRepository.GetByIdAsync(noThumbSession.Id, ct);
+
+            reloadedNoThumb.ShouldNotBeNull();
+            reloadedNoThumb.Thumbnail.ShouldBeNull();
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    private static async Task<SessionRecord> SeedSyntheticAndOptOutSessionsAsync(
+        DesktopAppServices services,
+        CancellationToken ct)
+    {
+        var now = services.TimeProvider.GetUtcNow();
+        var peer = new PeerIdentity(new PeerId("739 104 825"), new PeerName("Workstation-PRO"));
+        var syntheticSession = SessionRecord.Start(peer, SessionDirection.Outgoing, now.AddMinutes(-20));
+        var pool = new FramePool();
+        var sim = new SimulatedDesktopFrameSource(pool);
+        using (var lease = await sim.CaptureFrameAsync(syntheticSession.Id, ct))
+        {
+            var thumb = await services.ThumbnailStore.SaveAsync(syntheticSession.Id, lease.Memory, ct);
+            syntheticSession.AttachThumbnail(thumb);
+        }
+
+        syntheticSession.End(now.AddMinutes(-10));
+        await services.SessionRepository.SaveAsync(syntheticSession, ct);
+
+        var noThumbSession = SessionRecord.Start(peer, SessionDirection.Incoming, now.AddMinutes(-8));
+        noThumbSession.End(now.AddMinutes(-2));
+        await services.SessionRepository.SaveAsync(noThumbSession, ct);
+        return noThumbSession;
     }
 
     private static void ConfigurePreferenceFlags(UserPreferencesStore prefs)

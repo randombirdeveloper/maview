@@ -20,9 +20,9 @@ internal sealed class HostIdentityCard : Border
     private readonly Border _codeBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 10), BorderThickness = new Thickness(1.5) };
     private readonly TextBlock _hostTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _hostSubtitle = new() { FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _peerIdLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _peerIdLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _peerIdValue = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
-    private readonly TextBlock _codeLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _codeLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _codeValue = new() { FontSize = 18, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
     private readonly TextBlock _codeExpiresText = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _copyIdLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };

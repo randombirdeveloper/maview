@@ -19,6 +19,7 @@ internal sealed class MainWindow : Window
     private readonly DesktopAppServices _services;
     private readonly ActiveSessionController _sessionController;
     private readonly SessionBootstrapSeeder _seeder;
+    private readonly WindowTrayCoordinator _trayCoordinator;
     private readonly SidebarPanel _sidebar;
     private readonly ActiveSessionBanner _activeBanner;
     private readonly ConnectWorkspacePanel _connectPanel;
@@ -57,6 +58,7 @@ internal sealed class MainWindow : Window
         _services = services;
         _sessionController = sessionController;
         _seeder = seeder;
+        _trayCoordinator = new WindowTrayCoordinator(this, services);
         _shieldBadgeIcon = VectorIconFactory.Create(LucideIconKind.Lock, 20, Brushes.White);
         _paletteQuickIcon = VectorIconFactory.Create(LucideIconKind.Palette, 19, Brushes.White);
         _headerBadge.Child = _shieldBadgeIcon;
@@ -85,14 +87,11 @@ internal sealed class MainWindow : Window
             WindowState = WindowState.Minimized;
         }
 
-        SyncTrayTaskbarVisibility();
+        _trayCoordinator.SyncTaskbarVisibility();
         Content = BuildRootShell();
         UpdateResponsiveLayout();
         SwitchTab(0);
     }
-
-    private void SyncTrayTaskbarVisibility() =>
-        ShowInTaskbar = !(WindowState == WindowState.Minimized && _services.Preferences.IsMinimizeToTrayEnabled);
 
     private void WireServiceEvents()
     {
@@ -106,7 +105,7 @@ internal sealed class MainWindow : Window
         var localeSub = _services.Localization.Subscribe(_ => RefreshAll());
         var themeSub = _services.ThemeService.Subscribe(_ => RefreshAll());
         SizeChanged += (_, _) => UpdateResponsiveLayout();
-        PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) { SyncTrayTaskbarVisibility(); } };
+        PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) { _trayCoordinator.SyncTaskbarVisibility(); } };
         Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
         Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
         Closed += (_, _) => { localeSub.Dispose(); themeSub.Dispose(); };
@@ -226,7 +225,6 @@ internal sealed class MainWindow : Window
 
     private void RefreshAll()
     {
-        SyncTrayTaskbarVisibility();
         ApplyLocalization();
         ApplyTheme();
     }
@@ -261,6 +259,7 @@ internal sealed class MainWindow : Window
         var loc = _services.Localization;
         var isActive = _sessionController.ActiveSession is not null;
         ApplyHeaderTheme(theme);
+        _trayCoordinator.Refresh(theme);
         _activeBanner.RefreshBanner(loc, theme);
         _sidebar.ApplyTheme(theme, isActive);
         _connectPanel.RefreshPanel(loc, theme);

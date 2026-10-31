@@ -8,14 +8,14 @@ internal static class Win32ScreenCaptureNative
 {
     private const int SmCxScreen = 0;
     private const int SmCyScreen = 1;
+    private const int DesktopVertRes = 117;
+    private const int DesktopHorzRes = 118;
     private const int StretchHalftone = 4;
     private const int SrcCopy = 0x00CC0020;
 
     public static bool TryCaptureBgra32(Span<byte> destination, int width, int height)
     {
-        var screenW = GetSystemMetrics(SmCxScreen);
-        var screenH = GetSystemMetrics(SmCyScreen);
-        if (screenW <= 0 || screenH <= 0 || destination.Length < width * height * 4)
+        if (width <= 0 || height <= 0 || destination.Length < width * height * 4)
         {
             return false;
         }
@@ -28,13 +28,19 @@ internal static class Win32ScreenCaptureNative
 
         try
         {
-            return CaptureFromScreenDc(hdcScreen, (screenW, screenH, width, height), destination);
+            var (screenW, screenH) = ResolveScreenDimensions(hdcScreen);
+            return screenW > 0 && screenH > 0 &&
+                   CaptureFromScreenDc(hdcScreen, (screenW, screenH, width, height), destination);
         }
         finally
         {
             _ = ReleaseDC(IntPtr.Zero, hdcScreen);
         }
     }
+
+    private static (int Width, int Height) ResolveScreenDimensions(IntPtr hdcScreen) =>
+        (Math.Max(GetDeviceCaps(hdcScreen, DesktopHorzRes), GetSystemMetrics(SmCxScreen)),
+         Math.Max(GetDeviceCaps(hdcScreen, DesktopVertRes), GetSystemMetrics(SmCyScreen)));
 
     private static bool CaptureFromScreenDc(
         IntPtr hdcScreen,
@@ -145,6 +151,10 @@ internal static class Win32ScreenCaptureNative
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDc);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("gdi32.dll", ExactSpelling = true)]
+    private static extern int GetDeviceCaps(IntPtr hdc, int index);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("gdi32.dll", ExactSpelling = true)]

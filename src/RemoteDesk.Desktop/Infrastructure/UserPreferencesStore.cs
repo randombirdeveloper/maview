@@ -22,11 +22,17 @@ internal sealed class UserPreferencesStore
         SeedDefaultFlags();
         LoadFromDisk();
         SyncUnattendedPolicy();
+        SyncAutostartManifest();
     }
 
     public IReadOnlyCollection<string> TrustedPeers => _trustedPeers;
 
+    public string AutostartManifestPath =>
+        Path.Combine(Path.GetDirectoryName(_filePath) ?? AppContext.BaseDirectory, "autostart-entry.json");
+
     public bool IsAutostartEnabled => GetFlag(SettingsKeys.SystemAutostart, true);
+
+    public bool IsAutostartRegistered => File.Exists(AutostartManifestPath);
 
     public bool IsMinimizeToTrayEnabled => GetFlag(SettingsKeys.SystemMinimizeToTray, true);
 
@@ -212,6 +218,29 @@ internal sealed class UserPreferencesStore
 
         var payload = new PreferencesPayload(_flags, _trustedPeers.Order(StringComparer.Ordinal).ToArray());
         File.WriteAllText(_filePath, JsonSerializer.Serialize(payload));
+        SyncAutostartManifest();
+    }
+
+    private void SyncAutostartManifest()
+    {
+        var manifestPath = AutostartManifestPath;
+        if (!IsAutostartEnabled)
+        {
+            if (File.Exists(manifestPath))
+            {
+                File.Delete(manifestPath);
+            }
+
+            return;
+        }
+
+        var dir = Path.GetDirectoryName(manifestPath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        File.WriteAllText(manifestPath, "{\"Application\":\"Maview\",\"Arguments\":\"--autostart\"}");
     }
 
     private sealed record PreferencesPayload(Dictionary<string, bool>? Flags, string[]? TrustedPeers);
