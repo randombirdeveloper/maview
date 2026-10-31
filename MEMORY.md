@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | fix | Fix locale directory resolution when extension locales exist in output dir and preserve self-contained runtimeconfig in build/ | RemoteDesk.Desktop |
+| 2026-10-31 | pending | fix | Copy local .NET 10 host and shared runtime into build/ so RemoteDesk.Desktop.exe launches GUI without system-wide .NET 10 | RemoteDesk.Desktop |
+| 2026-10-31 | a2ca579 | fix | Fix locale directory resolution when extension locales exist in output dir and preserve self-contained runtimeconfig in build/ | RemoteDesk.Desktop |
 | 2026-10-31 | 541133b | feat | Wire pairing code validation, configurable passwordless policy, framed transport, live telemetry, and connection status banners into desktop shell | RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 7777792 | feat | Add Go 1.25 signaling and ciphertext relay backend with distroless Dockerfile and dev Compose | backend/, docker/compose.dev.yml |
 | 2026-10-31 | 42203ee | feat | Add ECDH+AES-GCM TCP peer transport node, packet framing codec, signaling client, and live telemetry tracker | RemoteDesk.Transport, RemoteDesk.Leak.Tests |

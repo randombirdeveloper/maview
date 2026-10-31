@@ -34,16 +34,19 @@
   </Target>
   <Target Name="CopyToRootBuildFolder" AfterTargets="Build">
     <ItemGroup>
-      <DesktopBuildOutput Include="$(TargetDir)**\*.*" Exclude="$(TargetDir)*.runtimeconfig.json" Condition="Exists('$(MSBuildThisFileDirectory)..\..\build\hostfxr.dll')" />
-      <DesktopBuildOutput Include="$(TargetDir)**\*.*" Condition="!Exists('$(MSBuildThisFileDirectory)..\..\build\hostfxr.dll')" />
+      <DesktopBuildOutput Include="$(TargetDir)**\*.*" />
       <LocaleAssets Include="$(MSBuildThisFileDirectory)..\..\locales\**\*.*" />
       <ChatExtAssets Include="$(MSBuildThisFileDirectory)..\..\extensions\RemoteDesk.Extension.Chat\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
       <FileExtAssets Include="$(MSBuildThisFileDirectory)..\..\extensions\RemoteDesk.Extension.FileTransfer\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
+      <LocalDotnetHostAssets Include="$(USERPROFILE)\.dotnet\host\fxr\**\*.*" Condition="Exists('$(USERPROFILE)\.dotnet\host\fxr')" />
+      <LocalDotnetSharedAssets Include="$(USERPROFILE)\.dotnet\shared\Microsoft.NETCore.App\**\*.*" Condition="Exists('$(USERPROFILE)\.dotnet\shared\Microsoft.NETCore.App')" />
     </ItemGroup>
     <Copy SourceFiles="@(LocaleAssets)" DestinationFolder="$(TargetDir)locales\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DesktopBuildOutput)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LocaleAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\locales\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ChatExtAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\extensions\RemoteDesk.Extension.Chat\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(FileExtAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\extensions\RemoteDesk.Extension.FileTransfer\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LocalDotnetHostAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\host\fxr\%(RecursiveDir)" SkipUnchangedFiles="true" Condition="'@(LocalDotnetHostAssets)' != ''" />
+    <Copy SourceFiles="@(LocalDotnetSharedAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\shared\Microsoft.NETCore.App\%(RecursiveDir)" SkipUnchangedFiles="true" Condition="'@(LocalDotnetSharedAssets)' != ''" />
   </Target>
 </Project>
