@@ -1,0 +1,6 @@
+{
+  "security.consent.prompt": "{peer} is requesting remote access",
+  "security.consent.deny": "Remote access request was denied",
+  "security.indicator.active": "Active remote session with {peer}",
+  "security.permissions.prompt": "Extension {extension} requests permissions"
+}

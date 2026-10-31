@@ -1,0 +1,8 @@
+{
+  "sessions.list.title": "Oturum geçmişi",
+  "sessions.list.empty": "Henüz oturum yok",
+  "sessions.item.incoming": "{peer} cihazından gelen",
+  "sessions.item.outgoing": "{peer} cihazına giden",
+  "sessions.item.duration": "{minutes} dk",
+  "sessions.count": "{count, plural, =0 {Oturum yok} other {# oturum}}"
+}

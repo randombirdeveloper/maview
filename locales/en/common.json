@@ -1,0 +1,12 @@
+{
+  "common.app.title": "RemoteDesk",
+  "common.action.connect": "Connect",
+  "common.action.disconnect": "Disconnect",
+  "common.action.accept": "Accept",
+  "common.action.decline": "Decline",
+  "common.action.cancel": "Cancel",
+  "common.action.save": "Save",
+  "common.unit.bytes": "{size} B",
+  "common.unit.kilobytes": "{size} KB",
+  "common.unit.megabytes": "{size} MB"
+}

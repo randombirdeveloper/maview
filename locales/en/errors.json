@@ -1,0 +1,11 @@
+{
+  "errors.general.unexpected": "An unexpected error occurred",
+  "errors.session.already_ended": "Session has already ended",
+  "errors.session.thumbnail_mismatch": "Thumbnail identifier does not match session",
+  "errors.session.peer_unreachable": "Peer {peer} is unreachable",
+  "errors.security.consent_denied": "Consent was not granted for session",
+  "errors.security.invalid_pairing_code": "Pairing code is invalid or expired",
+  "errors.extensions.permission_denied": "Extension permission was denied",
+  "errors.extensions.incompatible_host": "Extension is incompatible with this host version",
+  "errors.extensions.faulted": "Extension {extension} encountered an error and was unloaded"
+}

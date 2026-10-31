@@ -1,0 +1,11 @@
+{
+  "theming.scheme.light": "Light",
+  "theming.scheme.dark": "Dark",
+  "theming.scheme.gray": "Gray",
+  "theming.scheme.dark_gray": "Dark Gray",
+  "theming.palette.red": "Red",
+  "theming.palette.green": "Green",
+  "theming.palette.blue": "Blue",
+  "theming.palette.yellow": "Yellow",
+  "theming.palette.orange": "Orange"
+}

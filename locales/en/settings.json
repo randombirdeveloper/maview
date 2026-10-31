@@ -1,0 +1,7 @@
+{
+  "settings.title": "Settings",
+  "settings.language.label": "Language",
+  "settings.theme.scheme_label": "Background mode",
+  "settings.theme.palette_label": "Primary color",
+  "settings.thumbnails.enabled": "Save session thumbnails"
+}

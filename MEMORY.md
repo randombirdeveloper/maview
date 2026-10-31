@@ -15,14 +15,14 @@ Rules for this file:
 | Field | Value |
 |---|---|
 | Name | RemoteDesk (placeholder) |
-| Phase | Foundation |
+| Phase | Core Modules |
 | Runtime | .NET 10, C# 14 |
 | UI | Avalonia UI |
 | Languages shipped | en, tr |
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | 9855315 |
+| Last commit | c3c78ac |
 
 ## 2. Module Map
 
@@ -38,7 +38,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | scaffolded |
 | RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog | scaffolded |
 | RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore | scaffolded |
-| RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog | scaffolded |
+| RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog, ILocalizationService, ICultureFormatter | implemented |
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition | scaffolded |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionManifest | scaffolded |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost | scaffolded |
@@ -65,7 +65,6 @@ Use this map to open only the files you need.
 
 | ID | Priority | Task | Owner |
 |---|---|---|---|
-| T-003 | High | Implement Localization module with en and tr catalogs | unassigned |
 | T-004 | High | Implement Theming module with background schemes and palettes | unassigned |
 | T-005 | Medium | Implement Extensions.Host with collectible contexts | unassigned |
 | T-006 | Medium | Implement Sessions catalog and thumbnail store | unassigned |
@@ -83,7 +82,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Implement core domain entities, value objects, and disposable bases | RemoteDesk.Domain, RemoteDesk.Infrastructure, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
+| 2026-10-31 | pending | feat | Implement Localization module with en and tr catalogs and parity tests | RemoteDesk.Localization, locales/, RemoteDesk.Localization.Tests |
+| 2026-10-31 | c3c78ac | feat | Implement core domain entities, value objects, and disposable bases | RemoteDesk.Domain, RemoteDesk.Infrastructure, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 9855315 | chore | Create solution, build props, analyzers, architecture tests, and pre-commit hook | RemoteDesk.sln, Directory.Build.props, Directory.Packages.props, .editorconfig, src/, tests/ |
 | 2026-10-31 | 114d2f1 | docs | Add AGENT.md, SKILL.md, MEMORY.md and skill set | root, skills/, scripts/ |
 

@@ -20,6 +20,7 @@ csharp_prefer_braces = true:error
 dotnet_remove_unnecessary_import_directives = true
 dotnet_diagnostic.IDE0005.severity = error
 dotnet_diagnostic.CS1591.severity = none
+dotnet_diagnostic.CA1043.severity = none
 dotnet_diagnostic.CA1001.severity = error
 dotnet_diagnostic.CA1062.severity = error
 dotnet_diagnostic.CA1063.severity = error

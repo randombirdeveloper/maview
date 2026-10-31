@@ -1,0 +1,12 @@
+{
+  "common.app.title": "RemoteDesk",
+  "common.action.connect": "Bağlan",
+  "common.action.disconnect": "Bağlantıyı Kes",
+  "common.action.accept": "Kabul Et",
+  "common.action.decline": "Reddet",
+  "common.action.cancel": "İptal",
+  "common.action.save": "Kaydet",
+  "common.unit.bytes": "{size} B",
+  "common.unit.kilobytes": "{size} KB",
+  "common.unit.megabytes": "{size} MB"
+}

@@ -1,0 +1,11 @@
+{
+  "errors.general.unexpected": "Beklenmeyen bir hata oluştu",
+  "errors.session.already_ended": "Oturum zaten sonlandırıldı",
+  "errors.session.thumbnail_mismatch": "Küçük resim kimliği oturumla eşleşmiyor",
+  "errors.session.peer_unreachable": "{peer} cihazına ulaşılamıyor",
+  "errors.security.consent_denied": "Oturum için onay verilmedi",
+  "errors.security.invalid_pairing_code": "Eşleştirme kodu geçersiz veya süresi dolmuş",
+  "errors.extensions.permission_denied": "Eklenti izni reddedildi",
+  "errors.extensions.incompatible_host": "Eklenti bu uygulama sürümüyle uyumlu değil",
+  "errors.extensions.faulted": "{extension} eklentisi hata verdi ve bellekten kaldırıldı"
+}

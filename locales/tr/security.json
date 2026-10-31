@@ -1,0 +1,6 @@
+{
+  "security.consent.prompt": "{peer} uzaktan erişim talep ediyor",
+  "security.consent.deny": "Uzaktan erişim talebi reddedildi",
+  "security.indicator.active": "{peer} ile etkin uzak oturum",
+  "security.permissions.prompt": "{extension} eklentisi izin talep ediyor"
+}
