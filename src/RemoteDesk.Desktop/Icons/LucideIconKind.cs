@@ -13,5 +13,10 @@ internal enum LucideIconKind
     Close = 8,
     Lock = 9,
     UserCheck = 10,
-    Globe = 11
+    Globe = 11,
+    Copy = 12,
+    Eye = 13,
+    EyeOff = 14,
+    Trash = 15,
+    Activity = 16
 }

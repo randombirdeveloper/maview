@@ -14,7 +14,7 @@ Rules for this file:
 
 | Field | Value |
 |---|---|
-| Name | RemoteDesk (placeholder) |
+| Name | Maview |
 | Phase | Desktop Ready |
 | Runtime | .NET 10, C# 14 |
 | UI | Avalonia UI |
@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | d2a5fa8 |
+| Last commit | 5a37698 |
 
 ## 2. Module Map
 
@@ -83,7 +83,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Add sleek sidebar navigation, Lucide SVG vector icons, custom modal overlay, styled checkboxes, and text inputs | RemoteDesk.Desktop, RemoteDesk.Localization, locales/ |
+| 2026-10-31 | pending | feat | Rebrand application to Maview and add identity card with copyable ID, show/hide password, and interactive session history | RemoteDesk.Desktop, RemoteDesk.Localization, locales/ |
+| 2026-10-31 | 5a37698 | feat | Add sleek sidebar navigation, Lucide SVG vector icons, custom modal overlay, styled checkboxes, and text inputs | RemoteDesk.Desktop, RemoteDesk.Localization, locales/ |
 | 2026-10-31 | d2a5fa8 | feat | Add runnable WinExe desktop shell and automatic output copy to root build/ folder | RemoteDesk.Desktop, Directory.Packages.props, .gitignore, RemoteDesk.Architecture.Tests |
 | 2026-10-31 | ae1b9b9 | chore | Add dotnet.cmd wrapper so cmd.exe resolves local .NET 10 SDK ahead of system .NET 8 | dotnet.cmd |
 | 2026-10-31 | 88ad756 | feat | Implement capture frame pool, guarded input injector, loopback secure channel, and desktop MVVM view models | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |

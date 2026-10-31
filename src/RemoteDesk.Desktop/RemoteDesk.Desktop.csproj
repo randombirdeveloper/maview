@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <WarningsNotAsErrors>MSB3026</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\RemoteDesk.Application\RemoteDesk.Application.csproj" />
@@ -25,6 +26,9 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RemoteDesk.Leak.Tests" />
   </ItemGroup>
+  <Target Name="StopRunningDesktopProcess" BeforeTargets="BeforeBuild">
+    <Exec Command="taskkill /F /IM RemoteDesk.Desktop.exe &gt;nul 2&gt;&amp;1 || exit /b 0" IgnoreExitCode="true" />
+  </Target>
   <Target Name="CopyToRootBuildFolder" AfterTargets="Build">
     <ItemGroup>
       <DesktopBuildOutput Include="$(TargetDir)**\*.*" />

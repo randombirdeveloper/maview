@@ -30,6 +30,11 @@ internal static class VectorIconFactory
             LucideIconKind.Lock => "M6 11 H18 A2 2 0 0 1 20 13 V20 A2 2 0 0 1 18 22 H6 A2 2 0 0 1 4 20 V13 A2 2 0 0 1 6 11 Z M8 11 V7 A4 4 0 0 1 16 7 V11",
             LucideIconKind.UserCheck => "M12 11 A4 4 0 1 0 8 7 A4 4 0 0 0 12 11 Z M4 21 V19 A4 4 0 0 1 8 15 H13 M16 18 L18 20 L22 16",
             LucideIconKind.Globe => "M12 2 A10 10 0 1 0 22 12 A10 10 0 0 0 12 2 Z M2 12 H22 M12 2 C15 5 15 19 12 22 C9 19 9 5 12 2 Z",
+            LucideIconKind.Copy => "M9 9 H20 V20 H9 Z M5 15 H4 A1 1 0 0 1 3 14 V4 A1 1 0 0 1 4 3 H14 A1 1 0 0 1 15 4 V5",
+            LucideIconKind.Eye => "M2 12 C5 6 19 6 22 12 C19 18 5 18 2 12 Z M12 9 A3 3 0 1 0 15 12 A3 3 0 0 0 12 9 Z",
+            LucideIconKind.EyeOff => "M3 3 L21 21 M10.6 10.6 A2 2 0 0 0 13.4 13.4 M2 12 C4.5 7.5 14 5.5 19.5 9.5 M22 12 C19.5 16.5 10 18.5 4.5 14.5",
+            LucideIconKind.Trash => "M3 6 H21 M8 6 V4 A1 1 0 0 1 9 3 H15 A1 1 0 0 1 16 4 V6 M6 6 V20 A1 1 0 0 0 7 21 H17 A1 1 0 0 0 18 20 V6",
+            LucideIconKind.Activity => "M22 12 H18 L15 21 L9 3 L6 12 H2",
             _ => throw new UnreachableException()
         };
 }

@@ -32,7 +32,7 @@ internal sealed class App : Avalonia.Application
         var localesPath = ResolveLocalesDirectory();
         var appData = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "RemoteDesk");
+            "Maview");
         Directory.CreateDirectory(appData);
         services.AddRemoteDeskLocalization(localesPath);
         services.AddRemoteDeskTheming(Path.Combine(appData, "theme.json"));
