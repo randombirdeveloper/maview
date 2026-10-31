@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | 114d2f1 |
+| Last commit | 9855315 |
 
 ## 2. Module Map
 
@@ -30,9 +30,9 @@ Use this map to open only the files you need.
 
 | Module | Purpose | Key public contracts | Status |
 |---|---|---|---|
-| RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity | scaffolded |
+| RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity, ThumbnailRef, LocaleKey | implemented |
 | RemoteDesk.Application | Use cases, ports | IStartSessionHandler, ISessionRepository | scaffolded |
-| RemoteDesk.Infrastructure | SQLite, file storage, clock | SqliteSessionRepository | scaffolded |
+| RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | in progress |
 | RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, FramePool | scaffolded |
 | RemoteDesk.Input | Mouse and keyboard injection | IInputInjector | scaffolded |
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | scaffolded |
@@ -83,7 +83,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | chore | Create solution, build props, analyzers, architecture tests, and pre-commit hook | RemoteDesk.sln, Directory.Build.props, Directory.Packages.props, .editorconfig, src/, tests/ |
+| 2026-10-31 | pending | feat | Implement core domain entities, value objects, and disposable bases | RemoteDesk.Domain, RemoteDesk.Infrastructure, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
+| 2026-10-31 | 9855315 | chore | Create solution, build props, analyzers, architecture tests, and pre-commit hook | RemoteDesk.sln, Directory.Build.props, Directory.Packages.props, .editorconfig, src/, tests/ |
 | 2026-10-31 | 114d2f1 | docs | Add AGENT.md, SKILL.md, MEMORY.md and skill set | root, skills/, scripts/ |
 
 Entry template:
