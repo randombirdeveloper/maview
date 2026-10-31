@@ -64,5 +64,8 @@
   "common.status.connected_banner": "{peer} ile şifreli oturum kuruldu ({mode})",
   "common.transport.mode_direct": "Doğrudan P2P TLS 1.3",
   "common.transport.mode_relay": "Sinyalizasyon ve Şifreli Röle",
-  "common.transport.mode_loopback": "Yerel Doğrulanmış Loopback"
+  "common.transport.mode_loopback": "Yerel Doğrulanmış Loopback",
+  "common.live.clipboard_sync": "Panoyu Eşitle",
+  "common.live.clipboard_synced": "Pano TLS 1.3 üzerinden eşitlendi",
+  "common.live.key_injected": "Tuş iletildi ({key}) • Tam Kontrol"
 }

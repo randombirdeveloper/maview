@@ -74,7 +74,11 @@ internal sealed class ThemeStudioModal : Border
         _closeBtn.Click += (_, _) => Hide();
         _doneBtn.Click += (_, _) => Hide();
         _dialogCard.Child = BuildMainStack();
-        Child = _dialogCard;
+        Child = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = _dialogCard
+        };
     }
 
     public void ShowStudio() => IsVisible = true;

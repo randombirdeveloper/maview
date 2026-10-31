@@ -64,5 +64,8 @@
   "common.status.connected_banner": "Encrypted session established with {peer} ({mode})",
   "common.transport.mode_direct": "Direct P2P TLS 1.3",
   "common.transport.mode_relay": "Signaling & Encrypted Relay",
-  "common.transport.mode_loopback": "Local Verified Loopback"
+  "common.transport.mode_loopback": "Local Verified Loopback",
+  "common.live.clipboard_sync": "Sync Clipboard",
+  "common.live.clipboard_synced": "Clipboard synchronized via TLS 1.3",
+  "common.live.key_injected": "Key injected ({key}) • Full Control"
 }

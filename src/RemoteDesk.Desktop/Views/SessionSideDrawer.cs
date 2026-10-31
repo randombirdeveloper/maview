@@ -36,6 +36,13 @@ internal sealed class SessionSideDrawer : Border
         CornerRadius = new CornerRadius(8)
     };
 
+    private readonly Button _syncClipboardBtn = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        Padding = new Thickness(12, 9),
+        CornerRadius = new CornerRadius(8)
+    };
+
     private readonly TextBlock _fileStatusText = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly List<string> _chatHistory = [];
     private ILocalizer? _localizer;
@@ -52,6 +59,7 @@ internal sealed class SessionSideDrawer : Border
         _chatInput.Submitted = () => _ = SendChatAsync();
         _sendChatBtn.Click += async (_, _) => await SendChatAsync().ConfigureAwait(true);
         _sendFileBtn.Click += async (_, _) => await SendFileBundleAsync().ConfigureAwait(true);
+        _syncClipboardBtn.Click += async (_, _) => await SyncClipboardActionAsync().ConfigureAwait(true);
         Child = BuildDrawerStack();
     }
 
@@ -77,6 +85,7 @@ internal sealed class SessionSideDrawer : Border
         _sendChatBtn.Content = localizer[CommonKeys.LiveChatSend];
         _fileHeader.Text = localizer[CommonKeys.LiveFileHeader];
         _sendFileBtn.Content = localizer[CommonKeys.LiveFileSendSample];
+        _syncClipboardBtn.Content = localizer[CommonKeys.LiveClipboardSync];
         RebuildMessages();
     }
 
@@ -91,21 +100,31 @@ internal sealed class SessionSideDrawer : Border
         _fileHeader.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _fileStatusText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Success);
         _chatInput.ApplyTheme(theme);
+        StyleDrawerButtons(theme);
+        RebuildMessages();
+    }
+
+    private void StyleDrawerButtons(ThemeDefinition theme)
+    {
         _sendChatBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
         _sendChatBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
         _sendFileBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
         _sendFileBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        RebuildMessages();
+        _syncClipboardBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
+        _syncClipboardBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
     }
 
     private void UpdateSectionVisibility()
     {
         var showChat = _controller.IsChatExtensionActive;
         var showFiles = _controller.IsFileTransferAvailable;
+        var showClip = _controller.IsClipboardSyncAvailable;
         _chatSection.IsVisible = showChat;
-        _fileSection.IsVisible = showFiles;
-        _divider.IsVisible = showChat && showFiles;
-        IsVisible = showChat || showFiles;
+        _sendFileBtn.IsVisible = showFiles;
+        _syncClipboardBtn.IsVisible = showClip;
+        _fileSection.IsVisible = showFiles || showClip;
+        _divider.IsVisible = showChat && (showFiles || showClip);
+        IsVisible = showChat || showFiles || showClip;
     }
 
     private StackPanel BuildDrawerStack()
@@ -117,6 +136,7 @@ internal sealed class SessionSideDrawer : Border
         _chatSection.Children.Add(_sendChatBtn);
         _fileSection.Children.Add(_fileHeader);
         _fileSection.Children.Add(_sendFileBtn);
+        _fileSection.Children.Add(_syncClipboardBtn);
         _fileSection.Children.Add(_fileStatusText);
         var stack = new StackPanel { Spacing = 10 };
         stack.Children.Add(_chatSection);
@@ -152,6 +172,24 @@ internal sealed class SessionSideDrawer : Border
         var sizeText = _localizer.Format(CommonKeys.UnitKilobytes, sizeArgs);
         var msgArgs = new Dictionary<string, object?>(StringComparer.Ordinal) { ["size"] = sizeText };
         _fileStatusText.Text = _localizer.Format(CommonKeys.LiveFileTransferred, msgArgs);
+    }
+
+    private async Task SyncClipboardActionAsync()
+    {
+        if (_localizer is null)
+        {
+            return;
+        }
+
+        var topLevel = TopLevel.GetTopLevel(this);
+        var clipText = topLevel?.Clipboard is not null
+            ? await topLevel.Clipboard.GetTextAsync().ConfigureAwait(true)
+            : null;
+        var synced = await _controller.SyncClipboardAsync(clipText ?? string.Empty, CancellationToken.None).ConfigureAwait(true);
+        if (!string.IsNullOrEmpty(synced))
+        {
+            _fileStatusText.Text = _localizer[CommonKeys.LiveClipboardSynced];
+        }
     }
 
     private void RebuildMessages()

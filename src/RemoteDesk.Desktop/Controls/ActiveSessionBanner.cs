@@ -40,6 +40,15 @@ internal sealed class ActiveSessionBanner : Border
         VerticalAlignment = VerticalAlignment.Center
     };
 
+    private readonly Grid _rowGrid = new() { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, RowSpacing = 8 };
+    private readonly Grid _leftGrid = new()
+    {
+        ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
+        ColumnSpacing = 10,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private readonly WrapPanel _rightStack = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private ILocalizer? _localizer;
 
     public ActiveSessionBanner(ActiveSessionController controller)
@@ -49,6 +58,7 @@ internal sealed class ActiveSessionBanner : Border
         _shieldIcon = VectorIconFactory.Create(LucideIconKind.Shield, 16, Brushes.White);
         _pulseBadge.Child = _liveBadgeText;
         _accessBadge.Child = _accessText;
+        _accessBadge.Margin = new Thickness(0, 0, 10, 0);
         _accessBadge.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
         _accessBadge.PointerPressed += async (_, _) =>
             await _controller.ToggleActiveAccessLevelAsync(CancellationToken.None).ConfigureAwait(true);
@@ -58,6 +68,27 @@ internal sealed class ActiveSessionBanner : Border
         IsVisible = false;
         _disconnectBtn.Click += async (_, _) => await _controller.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
         Child = BuildRowGrid();
+    }
+
+    public void ApplyResponsiveLayout(double availableWidth)
+    {
+        if (availableWidth < 720)
+        {
+            _rowGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            _rowGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
+            Grid.SetColumn(_leftGrid, 0);
+            Grid.SetRow(_leftGrid, 0);
+            Grid.SetColumn(_rightStack, 0);
+            Grid.SetRow(_rightStack, 1);
+            return;
+        }
+
+        _rowGrid.ColumnDefinitions = new ColumnDefinitions("*,Auto");
+        _rowGrid.RowDefinitions = new RowDefinitions("Auto");
+        Grid.SetColumn(_leftGrid, 0);
+        Grid.SetRow(_leftGrid, 0);
+        Grid.SetColumn(_rightStack, 1);
+        Grid.SetRow(_rightStack, 0);
     }
 
     public void RefreshBanner(ILocalizer localizer, ThemeDefinition theme)
@@ -106,26 +137,18 @@ internal sealed class ActiveSessionBanner : Border
 
     private Grid BuildRowGrid()
     {
-        var left = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"),
-            ColumnSpacing = 10,
-            VerticalAlignment = VerticalAlignment.Center
-        };
         Grid.SetColumn(_shieldIcon, 0);
         Grid.SetColumn(_pulseBadge, 1);
         Grid.SetColumn(_peerText, 2);
-        left.Children.Add(_shieldIcon);
-        left.Children.Add(_pulseBadge);
-        left.Children.Add(_peerText);
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(_accessBadge);
-        right.Children.Add(_disconnectBtn);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
-        Grid.SetColumn(left, 0);
-        Grid.SetColumn(right, 1);
-        grid.Children.Add(left);
-        grid.Children.Add(right);
-        return grid;
+        _leftGrid.Children.Add(_shieldIcon);
+        _leftGrid.Children.Add(_pulseBadge);
+        _leftGrid.Children.Add(_peerText);
+        _rightStack.Children.Add(_accessBadge);
+        _rightStack.Children.Add(_disconnectBtn);
+        Grid.SetColumn(_leftGrid, 0);
+        Grid.SetColumn(_rightStack, 1);
+        _rowGrid.Children.Add(_leftGrid);
+        _rowGrid.Children.Add(_rightStack);
+        return _rowGrid;
     }
 }

@@ -49,6 +49,20 @@ internal sealed class SidebarPanel : Border
         CornerRadius = new CornerRadius(10)
     };
 
+    private readonly Grid _brandRow = new()
+    {
+        ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+        ColumnSpacing = 12,
+        Margin = new Thickness(2, 0, 2, 10)
+    };
+
+    private readonly Grid _statusRow = new()
+    {
+        ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+        ColumnSpacing = 8,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
     private readonly List<SidebarItemButton> _navItems = [];
     private bool _isCompact;
 
@@ -89,6 +103,10 @@ internal sealed class SidebarPanel : Border
         _brandTextCol.IsVisible = !isCompact;
         _statusText.IsVisible = !isCompact;
         _modalBtnLabel.IsVisible = !isCompact;
+        _brandRow.ColumnDefinitions = new ColumnDefinitions(isCompact ? "*" : "Auto,*");
+        _brandBadge.HorizontalAlignment = isCompact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        _statusRow.ColumnDefinitions = new ColumnDefinitions(isCompact ? "*" : "Auto,*");
+        _statusDot.HorizontalAlignment = isCompact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         foreach (var item in _navItems)
         {
             item.SetCompactMode(isCompact);
@@ -101,7 +119,7 @@ internal sealed class SidebarPanel : Border
         _brandTitle.Text = localizer[CommonKeys.AppTitle];
         _brandSubtitle.Text = localizer[CommonKeys.AppSubtitle];
         _statusText.Text = localizer[isSessionActive ? CommonKeys.StatusSessionActive : CommonKeys.StatusOnline];
-        ToolTip.SetTip(_statusPill, localizer[CommonKeys.StatusReady]);
+        ToolTip.SetTip(_statusPill, localizer[isSessionActive ? CommonKeys.StatusSessionActive : CommonKeys.StatusReady]);
         _navItems[0].SetTitle(localizer[CommonKeys.NavConnect]);
         _navItems[1].SetTitle(localizer[CommonKeys.NavSessions]);
         _navItems[2].SetTitle(localizer[CommonKeys.NavSecurity]);
@@ -140,17 +158,11 @@ internal sealed class SidebarPanel : Border
 
     private Grid BuildStatusRow()
     {
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = 8,
-            VerticalAlignment = VerticalAlignment.Center
-        };
         Grid.SetColumn(_statusDot, 0);
         Grid.SetColumn(_statusText, 1);
-        row.Children.Add(_statusDot);
-        row.Children.Add(_statusText);
-        return row;
+        _statusRow.Children.Add(_statusDot);
+        _statusRow.Children.Add(_statusText);
+        return _statusRow;
     }
 
     private void BuildNavButtons(Action<int> onNavigate)
@@ -191,16 +203,10 @@ internal sealed class SidebarPanel : Border
     {
         _brandTextCol.Children.Add(_brandTitle);
         _brandTextCol.Children.Add(_brandSubtitle);
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
-            ColumnSpacing = 12,
-            Margin = new Thickness(2, 0, 2, 10)
-        };
         Grid.SetColumn(_brandBadge, 0);
         Grid.SetColumn(_brandTextCol, 1);
-        grid.Children.Add(_brandBadge);
-        grid.Children.Add(_brandTextCol);
-        return grid;
+        _brandRow.Children.Add(_brandBadge);
+        _brandRow.Children.Add(_brandTextCol);
+        return _brandRow;
     }
 }

@@ -1,5 +1,6 @@
 using System.Text;
 using RemoteDesk.Domain;
+using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security.Audit;
 using RemoteDesk.Transport;
 using RemoteDesk.Transport.Codecs;
@@ -9,10 +10,13 @@ namespace RemoteDesk.Desktop.Infrastructure;
 
 internal sealed class SessionTransportCoordinator(DesktopAppServices services)
 {
+    private ISecureChannel? _viewerChannel;
+    private ISecureChannel? _hostChannel;
     private int _packetSequence;
 
     public async Task EstablishEncryptedLinkAsync(PeerId targetPeerId, CancellationToken cancellationToken)
     {
+        await CloseEncryptedLinkAsync().ConfigureAwait(true);
         var endpoint = services.PeerTransportNode.Endpoint.ToString();
         await services.SignalingClient.RegisterPeerAsync(services.UnattendedPolicy.LocalPeerId, endpoint, cancellationToken).ConfigureAwait(true);
         await services.SignalingClient.RegisterPeerAsync(targetPeerId, endpoint, cancellationToken).ConfigureAwait(true);
@@ -20,11 +24,28 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
         await services.SignalingClient.SendSignalAsync(offer, cancellationToken).ConfigureAwait(true);
         _ = await services.SignalingClient.ReceiveSignalAsync(cancellationToken).ConfigureAwait(true);
         var resolved = await services.SignalingClient.ResolvePeerEndpointAsync(targetPeerId, cancellationToken).ConfigureAwait(true);
-        await using var viewerChannel = await services.PeerTransportNode.DialEncryptedAsync(cancellationToken).ConfigureAwait(true);
-        await using var hostChannel = await services.PeerTransportNode.AcceptEncryptedAsync(cancellationToken).ConfigureAwait(true);
+        _viewerChannel = await services.PeerTransportNode.DialEncryptedAsync(cancellationToken).ConfigureAwait(true);
+        _hostChannel = await services.PeerTransportNode.AcceptEncryptedAsync(cancellationToken).ConfigureAwait(true);
         services.TelemetryTracker.Reset();
         services.TelemetryTracker.SetRouteMode(
             string.IsNullOrEmpty(resolved) ? TransportRouteMode.SignalingRelay : TransportRouteMode.DirectPeerTls);
+    }
+
+    public async Task CloseEncryptedLinkAsync()
+    {
+        var viewer = _viewerChannel;
+        var host = _hostChannel;
+        _viewerChannel = null;
+        _hostChannel = null;
+        if (viewer is not null)
+        {
+            await viewer.DisposeAsync().ConfigureAwait(true);
+        }
+
+        if (host is not null)
+        {
+            await host.DisposeAsync().ConfigureAwait(true);
+        }
     }
 
     public async Task<string> ExchangeMessageAsync(
@@ -32,48 +53,75 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
         string message,
         CancellationToken cancellationToken)
     {
-        var kind = message.StartsWith("FILE:", StringComparison.Ordinal)
-            ? TransportPacketKind.FileChunk
-            : TransportPacketKind.ChatMessage;
+        var kind = ResolvePacketKind(message);
         var seq = Interlocked.Increment(ref _packetSequence);
         var frame = PacketFrameCodec.Encode(new TransportPacket(kind, seq, Encoding.UTF8.GetBytes(message)));
         var echoedFrame = await RoundTripFrameAsync(frame, cancellationToken).ConfigureAwait(true);
         services.TelemetryTracker.RecordPayload(frame.Length + echoedFrame.Length);
-        await AuditTransferIfNeededAsync(activeSession, kind, cancellationToken).ConfigureAwait(true);
+        await AuditTransferIfNeededAsync(activeSession, message, cancellationToken).ConfigureAwait(true);
         var decoded = PacketFrameCodec.Decode(echoedFrame);
         return Encoding.UTF8.GetString(decoded.Payload.Span);
+    }
+
+    private static TransportPacketKind ResolvePacketKind(string message)
+    {
+        if (message.StartsWith("FILE:", StringComparison.Ordinal))
+        {
+            return TransportPacketKind.FileChunk;
+        }
+
+        return message.StartsWith("CLIP:", StringComparison.Ordinal)
+            ? TransportPacketKind.ControlState
+            : TransportPacketKind.ChatMessage;
     }
 
     private async Task<ReadOnlyMemory<byte>> RoundTripFrameAsync(
         ReadOnlyMemory<byte> frame,
         CancellationToken cancellationToken)
     {
+        if (_viewerChannel is { } activeViewer && _hostChannel is { } activeHost)
+        {
+            return await SendAndEchoAsync(activeViewer, activeHost, frame, cancellationToken).ConfigureAwait(true);
+        }
+
         await using var viewerChannel = await services.PeerTransportNode.DialEncryptedAsync(cancellationToken).ConfigureAwait(true);
         await using var hostChannel = await services.PeerTransportNode.AcceptEncryptedAsync(cancellationToken).ConfigureAwait(true);
-        await viewerChannel.SendAsync(frame, cancellationToken).ConfigureAwait(true);
-        var receivedOnHost = await hostChannel.ReceiveAsync(cancellationToken).ConfigureAwait(true);
-        await hostChannel.SendAsync(receivedOnHost, cancellationToken).ConfigureAwait(true);
-        return await viewerChannel.ReceiveAsync(cancellationToken).ConfigureAwait(true);
+        return await SendAndEchoAsync(viewerChannel, hostChannel, frame, cancellationToken).ConfigureAwait(true);
+    }
+
+    private static async Task<ReadOnlyMemory<byte>> SendAndEchoAsync(
+        ISecureChannel viewer,
+        ISecureChannel host,
+        ReadOnlyMemory<byte> frame,
+        CancellationToken cancellationToken)
+    {
+        await viewer.SendAsync(frame, cancellationToken).ConfigureAwait(true);
+        var receivedOnHost = await host.ReceiveAsync(cancellationToken).ConfigureAwait(true);
+        await host.SendAsync(receivedOnHost, cancellationToken).ConfigureAwait(true);
+        return await viewer.ReceiveAsync(cancellationToken).ConfigureAwait(true);
     }
 
     private Task AuditTransferIfNeededAsync(
         SessionRecord? activeSession,
-        TransportPacketKind kind,
+        string message,
         CancellationToken cancellationToken)
     {
-        if (kind != TransportPacketKind.FileChunk || activeSession is null)
+        if (activeSession is null || !services.Preferences.GetFlag(SettingsKeys.SecurityAuditLog, true))
         {
             return Task.CompletedTask;
         }
 
-        if (!services.Preferences.GetFlag(RemoteDesk.Localization.Keys.SettingsKeys.SecurityAuditLog, true))
+        AuditAction? action = message.StartsWith("FILE:", StringComparison.Ordinal)
+            ? AuditAction.FileTransferred
+            : (message.StartsWith("CLIP:", StringComparison.Ordinal) ? AuditAction.ClipboardSynchronized : null);
+        if (action is null)
         {
             return Task.CompletedTask;
         }
 
         var entry = new AuditEntry(
             services.TimeProvider.GetUtcNow(),
-            AuditAction.FileTransferred,
+            action.Value,
             activeSession.Peer.Id,
             activeSession.Id);
         return services.AuditLog.WriteAsync(entry, cancellationToken);

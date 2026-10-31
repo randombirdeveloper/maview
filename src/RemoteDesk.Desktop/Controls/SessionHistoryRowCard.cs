@@ -16,6 +16,8 @@ internal sealed class SessionHistoryRowCard : Border
 {
     private readonly DesktopAppServices _services;
     private readonly ThemeDefinition _theme;
+    private readonly Grid _rowGrid = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 16, RowSpacing = 10 };
+    private readonly StackPanel _actionsPanel;
 
     public SessionHistoryRowCard(
         SessionRecord session,
@@ -26,6 +28,7 @@ internal sealed class SessionHistoryRowCard : Border
         ArgumentNullException.ThrowIfNull(thumbnail);
         _services = context.Services;
         _theme = context.Theme;
+        _actionsPanel = BuildActions(session, context.OnReconnect, context.OnDelete);
         CornerRadius = new CornerRadius(12);
         Padding = new Thickness(14, 12);
         BorderThickness = new Thickness(1);
@@ -33,25 +36,37 @@ internal sealed class SessionHistoryRowCard : Border
         BorderBrush = ThemeBrushMap.Resolve(
             _theme,
             session.IsActive ? ThemeToken.SessionActiveIndicator : ThemeToken.Border);
-        Child = BuildGrid(session, thumbnail, (context.OnReconnect, context.OnDelete));
+        Child = BuildGrid(session, thumbnail);
     }
 
-    private Grid BuildGrid(
-        SessionRecord session,
-        ThumbnailReadResult thumbnail,
-        (Action<SessionRecord> OnReconnect, Action<SessionId> OnDelete) callbacks)
+    public void SetCompactMode(bool isCompact)
+    {
+        if (isCompact)
+        {
+            _rowGrid.ColumnDefinitions = new ColumnDefinitions("Auto,*");
+            _rowGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
+            Grid.SetColumn(_actionsPanel, 1);
+            Grid.SetRow(_actionsPanel, 1);
+            return;
+        }
+
+        _rowGrid.ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto");
+        _rowGrid.RowDefinitions = new RowDefinitions("Auto");
+        Grid.SetColumn(_actionsPanel, 2);
+        Grid.SetRow(_actionsPanel, 0);
+    }
+
+    private Grid BuildGrid(SessionRecord session, ThumbnailReadResult thumbnail)
     {
         var thumbFrame = BuildThumbnailPreview(thumbnail);
         var infoStack = BuildInfoColumn(session, thumbnail);
-        var actions = BuildActions(session, callbacks.OnReconnect, callbacks.OnDelete);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 16 };
         Grid.SetColumn(thumbFrame, 0);
         Grid.SetColumn(infoStack, 1);
-        Grid.SetColumn(actions, 2);
-        grid.Children.Add(thumbFrame);
-        grid.Children.Add(infoStack);
-        grid.Children.Add(actions);
-        return grid;
+        Grid.SetColumn(_actionsPanel, 2);
+        _rowGrid.Children.Add(thumbFrame);
+        _rowGrid.Children.Add(infoStack);
+        _rowGrid.Children.Add(_actionsPanel);
+        return _rowGrid;
     }
 
     private Border BuildThumbnailPreview(ThumbnailReadResult thumbnail)

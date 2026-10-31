@@ -20,5 +20,16 @@
   "security.audit.title": "Cryptographic Security Audit Trail",
   "security.audit.desc": "Every session start, end, consent decision, and pairing event is recorded locally",
   "security.audit.empty": "No audit entries recorded yet",
-  "security.audit.refresh": "Refresh Log"
+  "security.audit.refresh": "Refresh Log",
+  "security.extensions.chat_title": "Maview Encrypted Chat",
+  "security.extensions.filetransfer_title": "Maview Secure File Transfer",
+  "security.audit.action.consent_granted": "Consent Granted",
+  "security.audit.action.consent_denied": "Consent Denied",
+  "security.audit.action.consent_revoked": "Consent Revoked",
+  "security.audit.action.session_started": "Session Started",
+  "security.audit.action.session_ended": "Session Ended",
+  "security.audit.action.pairing_failed": "Pairing Password Failed",
+  "security.audit.action.permission_changed": "Access Mode Changed",
+  "security.audit.action.file_transferred": "Encrypted File Transferred",
+  "security.audit.action.clipboard_synced": "Clipboard Synchronized"
 }

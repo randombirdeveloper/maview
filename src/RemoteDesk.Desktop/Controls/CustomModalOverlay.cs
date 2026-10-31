@@ -59,7 +59,11 @@ internal sealed class CustomModalOverlay : Border
         _acceptBtn.Click += (_, _) => CompleteConsent(isGranted: true);
         _declineBtn.Click += (_, _) => CompleteConsent(isGranted: false);
         _dialogCard.Child = BuildDialogStack();
-        Child = _dialogCard;
+        Child = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = _dialogCard
+        };
     }
 
     public Task<ConsentDecision> RequestConsentAsync(

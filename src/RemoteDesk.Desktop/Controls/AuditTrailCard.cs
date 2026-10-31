@@ -102,13 +102,14 @@ internal sealed class AuditTrailCard : Border
         var badgeToken = entry.Action switch
         {
             AuditAction.ConsentDenied or AuditAction.PairingCodeFailed => ThemeToken.Danger,
-            AuditAction.PermissionChanged => ThemeToken.Warning,
+            AuditAction.PermissionChanged or AuditAction.ConsentRevoked => ThemeToken.Warning,
             _ => ThemeToken.Success
         };
         var icon = VectorIconFactory.Create(LucideIconKind.Shield, 15, ThemeBrushMap.Resolve(theme, badgeToken));
+        var actionText = _localizer![ResolveActionKey(entry.Action)];
         var label = new TextBlock
         {
-            Text = $"{entry.Action}  •  {entry.PeerId.Value}",
+            Text = $"{actionText}  •  {entry.PeerId.Value}",
             FontSize = 13,
             FontWeight = FontWeight.SemiBold,
             TextWrapping = TextWrapping.Wrap,
@@ -124,6 +125,20 @@ internal sealed class AuditTrailCard : Border
         };
         return WrapAuditRow(icon, label, timeText);
     }
+
+    private static RemoteDesk.Domain.LocaleKey ResolveActionKey(AuditAction action) =>
+        action switch
+        {
+            AuditAction.ConsentGranted => SecurityKeys.AuditActionConsentGranted,
+            AuditAction.ConsentDenied => SecurityKeys.AuditActionConsentDenied,
+            AuditAction.ConsentRevoked => SecurityKeys.AuditActionConsentRevoked,
+            AuditAction.SessionStarted => SecurityKeys.AuditActionSessionStarted,
+            AuditAction.SessionEnded => SecurityKeys.AuditActionSessionEnded,
+            AuditAction.PairingCodeFailed => SecurityKeys.AuditActionPairingFailed,
+            AuditAction.PermissionChanged => SecurityKeys.AuditActionPermissionChanged,
+            AuditAction.FileTransferred => SecurityKeys.AuditActionFileTransferred,
+            _ => SecurityKeys.AuditActionClipboardSynced
+        };
 
     private Border WrapAuditRow(PathIcon icon, TextBlock label, TextBlock timeText)
     {

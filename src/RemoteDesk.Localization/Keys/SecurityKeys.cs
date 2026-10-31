@@ -26,4 +26,15 @@ public static class SecurityKeys
     public static readonly LocaleKey AuditCardDesc = new("security.audit.desc");
     public static readonly LocaleKey AuditEmpty = new("security.audit.empty");
     public static readonly LocaleKey AuditRefreshAction = new("security.audit.refresh");
+    public static readonly LocaleKey ExtensionChatTitle = new("security.extensions.chat_title");
+    public static readonly LocaleKey ExtensionFileTransferTitle = new("security.extensions.filetransfer_title");
+    public static readonly LocaleKey AuditActionConsentGranted = new("security.audit.action.consent_granted");
+    public static readonly LocaleKey AuditActionConsentDenied = new("security.audit.action.consent_denied");
+    public static readonly LocaleKey AuditActionConsentRevoked = new("security.audit.action.consent_revoked");
+    public static readonly LocaleKey AuditActionSessionStarted = new("security.audit.action.session_started");
+    public static readonly LocaleKey AuditActionSessionEnded = new("security.audit.action.session_ended");
+    public static readonly LocaleKey AuditActionPairingFailed = new("security.audit.action.pairing_failed");
+    public static readonly LocaleKey AuditActionPermissionChanged = new("security.audit.action.permission_changed");
+    public static readonly LocaleKey AuditActionFileTransferred = new("security.audit.action.file_transferred");
+    public static readonly LocaleKey AuditActionClipboardSynced = new("security.audit.action.clipboard_synced");
 }

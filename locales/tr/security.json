@@ -20,5 +20,16 @@
   "security.audit.title": "Kriptografik Güvenlik Denetim Kaydı",
   "security.audit.desc": "Her oturum başlangıcı, bitişi, onay kararı ve eşleştirme olayı yerel olarak kaydedilir",
   "security.audit.empty": "Henüz denetim kaydı bulunmuyor",
-  "security.audit.refresh": "Kaydı Yenile"
+  "security.audit.refresh": "Kaydı Yenile",
+  "security.extensions.chat_title": "Maview Şifreli Sohbet",
+  "security.extensions.filetransfer_title": "Maview Güvenli Dosya Aktarımı",
+  "security.audit.action.consent_granted": "Erişim Onaylandı",
+  "security.audit.action.consent_denied": "Erişim Reddedildi",
+  "security.audit.action.consent_revoked": "Erişim İptal Edildi",
+  "security.audit.action.session_started": "Oturum Başlatıldı",
+  "security.audit.action.session_ended": "Oturum Sonlandırıldı",
+  "security.audit.action.pairing_failed": "Hatalı Eşleştirme Şifresi",
+  "security.audit.action.permission_changed": "Erişim Modu Değiştirildi",
+  "security.audit.action.file_transferred": "Şifreli Dosya Aktarıldı",
+  "security.audit.action.clipboard_synced": "Pano Eşitlendi"
 }

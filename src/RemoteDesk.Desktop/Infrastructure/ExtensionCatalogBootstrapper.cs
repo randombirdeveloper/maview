@@ -1,20 +1,22 @@
+using RemoteDesk.Domain;
 using RemoteDesk.Extensions.Abstractions;
 using RemoteDesk.Extensions.Host;
 using RemoteDesk.Extensions.Host.Lifecycle;
+using RemoteDesk.Localization.Keys;
 
 namespace RemoteDesk.Desktop.Infrastructure;
 
 internal sealed class ExtensionCatalogBootstrapper(IExtensionHost extensionHost)
 {
-    private static readonly (string Id, string Folder, string DisplayName)[] FirstPartyCatalog =
+    private static readonly (string Id, string Folder, LocaleKey TitleKey)[] FirstPartyCatalog =
     [
-        ("remotedesk.chat", "RemoteDesk.Extension.Chat", "Maview Encrypted Chat"),
-        ("remotedesk.filetransfer", "RemoteDesk.Extension.FileTransfer", "Maview Secure File Transfer")
+        ("remotedesk.chat", "RemoteDesk.Extension.Chat", SecurityKeys.ExtensionChatTitle),
+        ("remotedesk.filetransfer", "RemoteDesk.Extension.FileTransfer", SecurityKeys.ExtensionFileTransferTitle)
     ];
 
-    public static IReadOnlyList<(ExtensionId Id, string Folder, string DisplayName)> Catalog =>
+    public static IReadOnlyList<(ExtensionId Id, string Folder, LocaleKey TitleKey)> Catalog =>
         FirstPartyCatalog
-            .Select(item => (new ExtensionId(item.Id), item.Folder, item.DisplayName))
+            .Select(item => (new ExtensionId(item.Id), item.Folder, item.TitleKey))
             .ToList();
 
     public async Task EnsureLoadedAsync(CancellationToken cancellationToken)

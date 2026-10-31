@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RemoteDesk.Desktop.Infrastructure;
+using RemoteDesk.Domain;
 using RemoteDesk.Extensions.Abstractions;
 using RemoteDesk.Extensions.Host.Lifecycle;
 using RemoteDesk.Localization.Abstractions;
@@ -66,7 +67,7 @@ internal sealed class ExtensionHostCard : Border
         }
     }
 
-    private Border BuildExtensionRow((ExtensionId Id, string Folder, string DisplayName) item)
+    private Border BuildExtensionRow((ExtensionId Id, string Folder, LocaleKey TitleKey) item)
     {
         var isActive = _bootstrapper.GetState(item.Id) == ExtensionState.Active;
         var info = BuildExtensionInfo(item, isActive);
@@ -88,14 +89,15 @@ internal sealed class ExtensionHostCard : Border
     }
 
     private StackPanel BuildExtensionInfo(
-        (ExtensionId Id, string Folder, string DisplayName) item,
+        (ExtensionId Id, string Folder, LocaleKey TitleKey) item,
         bool isActive)
     {
-        var stateText = _localizer![isActive ? SecurityKeys.ExtensionStateActive : SecurityKeys.ExtensionStateDisabled];
+        var displayName = _localizer![item.TitleKey];
+        var stateText = _localizer[isActive ? SecurityKeys.ExtensionStateActive : SecurityKeys.ExtensionStateDisabled];
         var stack = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         stack.Children.Add(new TextBlock
         {
-            Text = $"{item.DisplayName} ({item.Id.Value})",
+            Text = $"{displayName} ({item.Id.Value})",
             FontSize = 13.5,
             FontWeight = FontWeight.Bold,
             TextWrapping = TextWrapping.Wrap,
@@ -113,7 +115,7 @@ internal sealed class ExtensionHostCard : Border
     }
 
     private Button BuildToggleButton(
-        (ExtensionId Id, string Folder, string DisplayName) item,
+        (ExtensionId Id, string Folder, LocaleKey TitleKey) item,
         bool isActive)
     {
         var btn = new Button

@@ -8,6 +8,7 @@ using RemoteDesk.Desktop.Infrastructure;
 using RemoteDesk.Domain;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
+using RemoteDesk.Security.Pairing;
 using RemoteDesk.Theming.Composition;
 using RemoteDesk.Theming.Tokens;
 using RemoteDesk.Transport;
@@ -54,6 +55,7 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         _thumbnailCheck = CreateBoundCheck(preferences, CommonKeys.OptionCaptureThumbnail, true);
         _unattendedCheck = CreateBoundCheck(preferences, CommonKeys.OptionUnattended, false);
         WireConnectInputs();
+        Children.Add(_statusBanner);
         Children.Add(BuildTopCardsGrid());
         Children.Add(_liveStage);
     }
@@ -61,7 +63,7 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     public void ApplyResponsiveLayout(double availableWidth)
     {
         _liveStage.ApplyResponsiveLayout(availableWidth);
-        if (availableWidth < 760)
+        if (availableWidth < 860)
         {
             _topCardsGrid.ColumnDefinitions = new ColumnDefinitions("*");
             _topCardsGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
@@ -142,12 +144,13 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     {
         var activeFirst = _controller.ActiveSession is not null;
         var expectedFirst = activeFirst ? (Control)_liveStage : _topCardsGrid;
-        if (Children.Count == 2 && ReferenceEquals(Children[0], expectedFirst))
+        if (Children.Count == 3 && ReferenceEquals(Children[1], expectedFirst))
         {
             return;
         }
 
         Children.Clear();
+        Children.Add(_statusBanner);
         Children.Add(activeFirst ? _liveStage : _topCardsGrid);
         Children.Add(activeFirst ? _topCardsGrid : _liveStage);
     }
@@ -158,7 +161,10 @@ internal sealed class ConnectWorkspacePanel : StackPanel
     private void SyncCodeInputIfUntouched()
     {
         var currentFormatted = $"Mvw-{_controller.CurrentPairingCode.Value}";
-        if (string.Equals(_codeInput.Text, _lastSyncedHostCode, StringComparison.Ordinal))
+        var currentInputNorm = PairingCodeParser.Normalize(_codeInput.Text);
+        var lastSyncedNorm = PairingCodeParser.Normalize(_lastSyncedHostCode);
+        if (string.IsNullOrWhiteSpace(currentInputNorm) ||
+            string.Equals(currentInputNorm, lastSyncedNorm, StringComparison.Ordinal))
         {
             _codeInput.SetText(currentFormatted);
         }
@@ -238,7 +244,6 @@ internal sealed class ConnectWorkspacePanel : StackPanel
         stack.Children.Add(_codeInput);
         stack.Children.Add(_thumbnailCheck);
         stack.Children.Add(_unattendedCheck);
-        stack.Children.Add(_statusBanner);
         stack.Children.Add(_connectBtn);
         return stack;
     }

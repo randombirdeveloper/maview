@@ -32,6 +32,7 @@ public sealed class SecurityAndSessionWorkflowTests : IDisposable
         gate.IsGranted(session.Id).ShouldBeTrue();
         indicator.IsVisible.ShouldBeTrue();
         indicator.ActivePeerName.ShouldBe(peer.Name);
+        entries.Select(item => item.Action).ShouldContain(AuditAction.ConsentGranted);
         entries.Select(item => item.Action).ShouldContain(AuditAction.SessionStarted);
     }
 

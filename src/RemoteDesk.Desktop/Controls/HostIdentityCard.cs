@@ -14,7 +14,6 @@ namespace RemoteDesk.Desktop.Controls;
 
 internal sealed class HostIdentityCard : Border
 {
-    private const string LocalMaviewId = "482 910 337";
     private readonly ActiveSessionController _controller;
     private readonly UserPreferencesStore _preferences;
     private readonly Border _idBox = new() { CornerRadius = new CornerRadius(12), Padding = new Thickness(16, 12), BorderThickness = new Thickness(1.5) };
@@ -22,9 +21,9 @@ internal sealed class HostIdentityCard : Border
     private readonly TextBlock _hostTitle = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _hostSubtitle = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _peerIdLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _peerIdValue = new() { Text = LocalMaviewId, FontSize = 24, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _peerIdValue = new() { FontSize = 22, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
     private readonly TextBlock _codeLabel = new() { FontSize = 11, FontWeight = FontWeight.Bold };
-    private readonly TextBlock _codeValue = new() { FontSize = 21, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _codeValue = new() { FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.NoWrap };
     private readonly TextBlock _codeExpiresText = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _copyIdLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _revealLabel = new() { FontSize = 12, FontWeight = FontWeight.SemiBold };
@@ -47,6 +46,7 @@ internal sealed class HostIdentityCard : Border
         ArgumentNullException.ThrowIfNull(preferences);
         _controller = controller;
         _preferences = preferences;
+        _peerIdValue.Text = controller.LocalPeerId.Value;
         CornerRadius = new CornerRadius(16);
         Padding = new Thickness(24);
         BorderThickness = new Thickness(1);
@@ -207,7 +207,7 @@ internal sealed class HostIdentityCard : Border
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel?.Clipboard is not null)
         {
-            await topLevel.Clipboard.SetTextAsync(LocalMaviewId).ConfigureAwait(true);
+            await topLevel.Clipboard.SetTextAsync(_controller.LocalPeerId.Value).ConfigureAwait(true);
         }
 
         _idCopied = true;

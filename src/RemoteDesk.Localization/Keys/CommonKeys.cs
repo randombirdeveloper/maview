@@ -70,4 +70,7 @@ public static class CommonKeys
     public static readonly LocaleKey TransportModeDirect = new("common.transport.mode_direct");
     public static readonly LocaleKey TransportModeRelay = new("common.transport.mode_relay");
     public static readonly LocaleKey TransportModeLoopback = new("common.transport.mode_loopback");
+    public static readonly LocaleKey LiveClipboardSync = new("common.live.clipboard_sync");
+    public static readonly LocaleKey LiveClipboardSynced = new("common.live.clipboard_synced");
+    public static readonly LocaleKey LiveKeyInjected = new("common.live.key_injected");
 }

@@ -36,18 +36,20 @@ internal sealed class StartSessionHandler(
             await PairingGuard.ValidatePairingAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
-        var now = timeProvider.GetUtcNow();
-        var prompt = new ConsentPrompt(request.Peer, request.RequestedAccess, now);
+        var prompt = new ConsentPrompt(request.Peer, request.RequestedAccess, timeProvider.GetUtcNow());
         var decision = await consentGate.RequestConsentAsync(prompt, cancellationToken).ConfigureAwait(false);
         if (!decision.IsGranted || decision.GrantedAccess == SessionAccessLevel.None)
         {
-            var deniedEntry = new AuditEntry(now, AuditAction.ConsentDenied, request.Peer.Id, null);
-            await auditLog.WriteAsync(deniedEntry, cancellationToken).ConfigureAwait(false);
+            await WriteConsentAuditAsync(AuditAction.ConsentDenied, request.Peer.Id, cancellationToken).ConfigureAwait(false);
             throw new ConsentDeniedException(request.Peer.Id);
         }
 
+        await WriteConsentAuditAsync(AuditAction.ConsentGranted, request.Peer.Id, cancellationToken).ConfigureAwait(false);
         _grantedAccess = decision.GrantedAccess;
     }
+
+    private Task WriteConsentAuditAsync(AuditAction action, PeerId peerId, CancellationToken cancellationToken) =>
+        auditLog.WriteAsync(new AuditEntry(timeProvider.GetUtcNow(), action, peerId, null), cancellationToken);
 
     protected override async Task<SessionRecord> ExecuteAsync(StartSessionRequest request, CancellationToken cancellationToken)
     {

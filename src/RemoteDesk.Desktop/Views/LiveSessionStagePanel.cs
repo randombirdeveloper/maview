@@ -104,18 +104,21 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void WireStageActions()
     {
+        _screenViewport.Focusable = true;
         _toggleAccessBtn.Click += async (_, _) =>
             await _controller.ToggleActiveAccessLevelAsync(CancellationToken.None).ConfigureAwait(true);
         _snapshotBtn.Click += async (_, _) => await CaptureManualSnapshotAsync().ConfigureAwait(true);
         _disconnectBtn.Click += async (_, _) => await _controller.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
         _screenViewport.PointerPressed += OnViewportPointerPressed;
         _screenViewport.PointerMoved += OnViewportPointerMoved;
+        _screenViewport.KeyDown += OnViewportKeyDown;
     }
 
     private void BuildStageHierarchy()
     {
-        _idleCard.Child = BuildIdleStack();
-        _screenViewport.Child = BuildViewportContent();
+        _idleCard.Child = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, Children = { _idleIcon, _idleTitle, _idleDesc } };
+        DockPanel.SetDock(_inputFeedbackText, Dock.Bottom);
+        _screenViewport.Child = new DockPanel { LastChildFill = true, Children = { _inputFeedbackText, _screenImage } };
         _bodyGrid.Children.Add(_screenViewport);
         _bodyGrid.Children.Add(_sideDrawer);
         UpdateBodyLayout();
@@ -124,28 +127,20 @@ internal sealed class LiveSessionStagePanel : Border
         Grid.SetRow(_bodyGrid, 1);
         _activeStageGrid.Children.Add(header);
         _activeStageGrid.Children.Add(_bodyGrid);
-        var root = new Grid();
-        root.Children.Add(_idleCard);
-        root.Children.Add(_activeStageGrid);
-        Child = root;
+        Child = new Grid { Children = { _idleCard, _activeStageGrid } };
     }
 
     private void UpdateBodyLayout()
     {
-        var stackDrawer = _availableWidth < 780;
+        var stackDrawer = _availableWidth < 860;
         _sideDrawer.SetStackedMode(stackDrawer);
         if (!_sideDrawer.IsVisible)
         {
             ConfigureBodyCells("*", "*", false);
+            return;
         }
-        else if (stackDrawer)
-        {
-            ConfigureBodyCells("*", "*,Auto", false);
-        }
-        else
-        {
-            ConfigureBodyCells("*,Auto", "*", true);
-        }
+
+        ConfigureBodyCells(stackDrawer ? "*" : "*,Auto", stackDrawer ? "*,Auto" : "*", !stackDrawer);
     }
 
     private void ConfigureBodyCells(string cols, string rows, bool drawerBeside)
@@ -158,39 +153,13 @@ internal sealed class LiveSessionStagePanel : Border
         Grid.SetRow(_sideDrawer, !drawerBeside && _sideDrawer.IsVisible ? 1 : 0);
     }
 
-    private StackPanel BuildIdleStack()
-    {
-        var stack = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
-        stack.Children.Add(_idleIcon);
-        stack.Children.Add(_idleTitle);
-        stack.Children.Add(_idleDesc);
-        return stack;
-    }
-
-    private DockPanel BuildViewportContent()
-    {
-        var dock = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(_inputFeedbackText, Dock.Bottom);
-        dock.Children.Add(_inputFeedbackText);
-        dock.Children.Add(_screenImage);
-        return dock;
-    }
-
     private StackPanel BuildStageHeader()
     {
-        var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        var topRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Children = { _stageTitle, _telemetryBadge } };
         Grid.SetColumn(_stageTitle, 0);
         Grid.SetColumn(_telemetryBadge, 1);
-        topRow.Children.Add(_stageTitle);
-        topRow.Children.Add(_telemetryBadge);
-        var actionsRow = new WrapPanel { Orientation = Orientation.Horizontal };
-        actionsRow.Children.Add(_toggleAccessBtn);
-        actionsRow.Children.Add(_snapshotBtn);
-        actionsRow.Children.Add(_disconnectBtn);
-        var header = new StackPanel { Spacing = 10 };
-        header.Children.Add(topRow);
-        header.Children.Add(actionsRow);
-        return header;
+        var actionsRow = new WrapPanel { Orientation = Orientation.Horizontal, Children = { _toggleAccessBtn, _snapshotBtn, _disconnectBtn } };
+        return new StackPanel { Spacing = 10, Children = { topRow, actionsRow } };
     }
 
     private void UpdateActiveTexts(ILocalizer localizer)
@@ -268,15 +237,32 @@ internal sealed class LiveSessionStagePanel : Border
         }
     }
 
-    private void OnViewportPointerPressed(object? sender, PointerPressedEventArgs e) =>
-        InjectViewportPointer(e.GetPosition(_screenViewport), 1);
+    private void OnViewportPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _screenViewport.Focus();
+        InjectViewportPointer(e.GetPosition(_screenImage), 1);
+    }
 
     private void OnViewportPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (e.GetCurrentPoint(_screenViewport).Properties.IsLeftButtonPressed)
+        if (e.GetCurrentPoint(_screenImage).Properties.IsLeftButtonPressed)
         {
-            InjectViewportPointer(e.GetPosition(_screenViewport), 0);
+            InjectViewportPointer(e.GetPosition(_screenImage), 0);
         }
+    }
+
+    private void OnViewportKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_localizer is null || _theme is null)
+        {
+            return;
+        }
+
+        var (cx, cy) = _controller.LastCursorPosition;
+        var granted = _controller.TryInjectInput(cx, cy, (int)e.Key);
+        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["key"] = e.Key.ToString() };
+        _inputFeedbackText.Text = granted ? _localizer.Format(CommonKeys.LiveKeyInjected, args) : _localizer[CommonKeys.LiveInputBlocked];
+        _inputFeedbackText.Foreground = ThemeBrushMap.Resolve(_theme, granted ? ThemeToken.Success : ThemeToken.Warning);
     }
 
     private void InjectViewportPointer(Point pt, int buttonsMask)
@@ -286,7 +272,7 @@ internal sealed class LiveSessionStagePanel : Border
             return;
         }
 
-        var bounds = _screenViewport.Bounds;
+        var bounds = _screenImage.Bounds.Width > 1 ? _screenImage.Bounds : _screenViewport.Bounds;
         var remoteX = bounds.Width > 1 ? (int)Math.Clamp(pt.X / bounds.Width * 320, 0, 319) : (int)pt.X;
         var remoteY = bounds.Height > 1 ? (int)Math.Clamp(pt.Y / bounds.Height * 180, 0, 179) : (int)pt.Y;
         var granted = _controller.TryInjectInput(remoteX, remoteY, buttonsMask);

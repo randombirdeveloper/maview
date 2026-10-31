@@ -87,6 +87,11 @@ internal sealed class MainWindow : Window
         Width = 1260;
         Height = 830;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (_services.Preferences.GetFlag(RemoteDesk.Localization.Keys.SettingsKeys.SystemStartMinimized, false))
+        {
+            WindowState = WindowState.Minimized;
+        }
+
         Content = BuildRootShell();
         UpdateResponsiveLayout();
         SwitchTab(0);
@@ -118,11 +123,13 @@ internal sealed class MainWindow : Window
         var windowWidth = Bounds.Width > 0 ? Bounds.Width : Width;
         var compactSidebar = windowWidth < 980;
         _sidebar.SetCompactMode(compactSidebar);
-        var sidebarWidth = compactSidebar ? 74.0 : 244.0;
+        var sidebarWidth = compactSidebar ? 78.0 : 268.0;
         var marginX = windowWidth < 900 ? 18.0 : 30.0;
         _contentStack.Margin = new Thickness(marginX, 22);
         var contentWidth = Math.Max(360.0, windowWidth - sidebarWidth - (marginX * 2));
+        _activeBanner.ApplyResponsiveLayout(contentWidth);
         _connectPanel.ApplyResponsiveLayout(contentWidth);
+        _historyPanel.ApplyResponsiveLayout(contentWidth);
         _securityPanel.ApplyResponsiveLayout(contentWidth);
         _appearancePanel.ApplyResponsiveLayout(contentWidth);
         _themeStudioModal.ApplyResponsiveLayout(windowWidth);
@@ -232,11 +239,12 @@ internal sealed class MainWindow : Window
     private void ApplyLocalization()
     {
         var loc = _services.Localization;
+        var isActive = _sessionController.ActiveSession is not null;
         Title = loc[CommonKeys.AppTitle];
         _pageTitle.Text = ResolveActiveTabTitle(loc);
         _pageSubtitle.Text = loc[CommonKeys.AppSubtitle];
         ToolTip.SetTip(_quickPaletteBtn, loc[RemoteDesk.Localization.Keys.SettingsKeys.ThemeStudioButton]);
-        _sidebar.ApplyLocalization(loc);
+        _sidebar.ApplyLocalization(loc, isActive);
         _connectPanel.ApplyLocalization(loc);
         _historyPanel.ApplyLocalization(loc);
         _appearancePanel.ApplyLocalization();
@@ -256,9 +264,10 @@ internal sealed class MainWindow : Window
     {
         var theme = _services.ThemeService.CurrentTheme;
         var loc = _services.Localization;
+        var isActive = _sessionController.ActiveSession is not null;
         ApplyHeaderTheme(theme);
         _activeBanner.RefreshBanner(loc, theme);
-        _sidebar.ApplyTheme(theme);
+        _sidebar.ApplyTheme(theme, isActive);
         _connectPanel.RefreshPanel(loc, theme);
         _historyPanel.ApplyTheme(theme);
         _securityPanel.RefreshPanel(loc, theme);

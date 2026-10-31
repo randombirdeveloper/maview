@@ -27,6 +27,13 @@ internal sealed class SidebarItemButton : Border
         VerticalAlignment = VerticalAlignment.Center
     };
 
+    private readonly StackPanel _row = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = 12,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
     private ThemeDefinition? _currentTheme;
     private bool _isHovered;
 
@@ -54,6 +61,8 @@ internal sealed class SidebarItemButton : Border
     public void SetCompactMode(bool isCompact)
     {
         _title.IsVisible = !isCompact;
+        _activeBar.IsVisible = !isCompact;
+        _row.HorizontalAlignment = isCompact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         Padding = isCompact ? new Thickness(10, 11) : new Thickness(12, 11);
     }
 
@@ -86,16 +95,10 @@ internal sealed class SidebarItemButton : Border
 
     private StackPanel BuildRow()
     {
-        var row = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        row.Children.Add(_activeBar);
-        row.Children.Add(_icon);
-        row.Children.Add(_title);
-        return row;
+        _row.Children.Add(_activeBar);
+        _row.Children.Add(_icon);
+        _row.Children.Add(_title);
+        return _row;
     }
 
     private void OnPointerEntered(object? sender, PointerEventArgs e)

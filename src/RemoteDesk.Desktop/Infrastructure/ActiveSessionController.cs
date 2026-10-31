@@ -26,27 +26,21 @@ internal sealed class ActiveSessionController
         _transport = new SessionTransportCoordinator(services);
         CurrentPairingCode = _services.PairingGenerator.Generate(TimeSpan.FromMinutes(5));
         _services.PairingValidator.Issue(CurrentPairingCode);
+        _services.Preferences.Subscribe(SyncActiveAccessFromPreferences);
     }
 
+    public PeerId LocalPeerId => _services.UnattendedPolicy.LocalPeerId;
     public SessionRecord? ActiveSession { get; private set; }
-
     public ConnectionState CurrentConnectionState { get; private set; } = ConnectionState.Disconnected;
-
     public LocaleKey? LastErrorKey { get; private set; }
-
     public string? LastErrorPeerId { get; private set; }
-
     public (int X, int Y) LastCursorPosition { get; private set; } = (-1, -1);
-
     public bool IsHighFpsEnabled => _services.Preferences.GetFlag(SettingsKeys.SessionHighFps, false);
-
-    public bool IsChatExtensionActive =>
-        _services.ExtensionBootstrapper.GetState(ChatExtId) == ExtensionState.Active;
-
+    public bool IsChatExtensionActive => _services.ExtensionBootstrapper.GetState(ChatExtId) == ExtensionState.Active;
     public bool IsFileTransferAvailable =>
         _services.ExtensionBootstrapper.GetState(FileExtId) == ExtensionState.Active &&
         _services.Preferences.GetFlag(CommonKeys.OptionFileTransfer, true);
-
+    public bool IsClipboardSyncAvailable => _services.Preferences.GetFlag(CommonKeys.OptionClipboardSync, true);
     public PairingCode CurrentPairingCode { get; private set; }
 
     public void Subscribe(Action onChanged) => _listeners.Add(onChanged);
@@ -61,17 +55,11 @@ internal sealed class ActiveSessionController
         return CurrentPairingCode;
     }
 
-    public Task<bool> StartOutgoingAsync(
-        string peerIdText,
-        string? peerNameHint,
-        CancellationToken cancellationToken) =>
-        StartOutgoingCoreAsync(BuildPeerIdentity(peerIdText, peerNameHint), CurrentPairingCode.Value, cancellationToken);
+    public Task<bool> StartOutgoingAsync(string peerIdText, string? peerNameHint, CancellationToken cancellationToken) =>
+        StartOutgoingCoreAsync(PeerIdentityResolver.Resolve(peerIdText, peerNameHint), CurrentPairingCode.Value, cancellationToken);
 
-    public Task<bool> StartOutgoingWithCodeAsync(
-        string peerIdText,
-        string? pairingCodeInput,
-        CancellationToken cancellationToken) =>
-        StartOutgoingCoreAsync(BuildPeerIdentity(peerIdText, null), pairingCodeInput, cancellationToken);
+    public Task<bool> StartOutgoingWithCodeAsync(string peerIdText, string? pairingCodeInput, CancellationToken cancellationToken) =>
+        StartOutgoingCoreAsync(PeerIdentityResolver.Resolve(peerIdText, null), pairingCodeInput, cancellationToken);
 
     public async Task<bool> StartIncomingSimulationAsync(CancellationToken cancellationToken)
     {
@@ -80,7 +68,7 @@ internal sealed class ActiveSessionController
             await DisconnectActiveAsync(cancellationToken).ConfigureAwait(true);
         }
 
-        var peer = new PeerIdentity(new PeerId("518 209 441"), new PeerName("Workstation-PRO (518 209 441)"));
+        var peer = PeerIdentityResolver.Resolve("518 209 441", null);
         var request = new StartSessionRequest(peer, SessionDirection.Incoming, SessionAccessLevel.FullControl)
         {
             PairingCode = CurrentPairingCode.Value
@@ -114,9 +102,7 @@ internal sealed class ActiveSessionController
     }
 
     public SessionAccessLevel GetActiveAccessLevel() =>
-        ActiveSession is null
-            ? SessionAccessLevel.None
-            : _services.ConsentGate.GetGrantedAccess(ActiveSession.Id);
+        ActiveSession is null ? SessionAccessLevel.None : _services.ConsentGate.GetGrantedAccess(ActiveSession.Id);
 
     public async Task ToggleActiveAccessLevelAsync(CancellationToken cancellationToken)
     {
@@ -125,21 +111,12 @@ internal sealed class ActiveSessionController
             return;
         }
 
-        var current = _services.ConsentGate.GetGrantedAccess(ActiveSession.Id);
-        var next = current == SessionAccessLevel.FullControl
+        var next = GetActiveAccessLevel() == SessionAccessLevel.FullControl
             ? SessionAccessLevel.ViewOnly
             : SessionAccessLevel.FullControl;
         _services.ConsentGate.RegisterSession(ActiveSession.Id, next);
-        if (_services.Preferences.GetFlag(SettingsKeys.SecurityAuditLog, true))
-        {
-            var audit = new AuditEntry(
-                _services.TimeProvider.GetUtcNow(),
-                AuditAction.PermissionChanged,
-                ActiveSession.Peer.Id,
-                ActiveSession.Id);
-            await _services.AuditLog.WriteAsync(audit, cancellationToken).ConfigureAwait(true);
-        }
-
+        _services.Preferences.SetFlag(CommonKeys.OptionFullControl, next == SessionAccessLevel.FullControl);
+        await WriteAuditIfEnabledAsync(AuditAction.PermissionChanged, ActiveSession, cancellationToken).ConfigureAwait(true);
         NotifyListeners();
     }
 
@@ -152,6 +129,9 @@ internal sealed class ActiveSessionController
     public Task<string> ExchangeChannelMessageAsync(string message, CancellationToken cancellationToken) =>
         _transport.ExchangeMessageAsync(ActiveSession, message, cancellationToken);
 
+    public Task<string> SyncClipboardAsync(string clipboardText, CancellationToken cancellationToken) =>
+        _transport.ExchangeMessageAsync(ActiveSession, $"CLIP:{clipboardText}", cancellationToken);
+
     public async Task DisconnectActiveAsync(CancellationToken cancellationToken)
     {
         if (ActiveSession is null)
@@ -159,25 +139,44 @@ internal sealed class ActiveSessionController
             return;
         }
 
+        await CaptureSnapshotIfEnabledAsync(cancellationToken).ConfigureAwait(true);
         var ending = ActiveSession;
         ActiveSession = null;
         LastCursorPosition = (-1, -1);
         CurrentConnectionState = ConnectionState.Disconnected;
         await FinalizeSessionAsync(ending, cancellationToken).ConfigureAwait(true);
+        RotatePasswordIfConfigured();
+        NotifyListeners();
+    }
+
+    private Task CaptureSnapshotIfEnabledAsync(CancellationToken cancellationToken) =>
+        _services.Preferences.GetFlag(CommonKeys.OptionCaptureThumbnail, true)
+            ? CaptureSnapshotCoreAsync(cancellationToken)
+            : Task.CompletedTask;
+
+    private void RotatePasswordIfConfigured()
+    {
         if (_services.Preferences.GetFlag(SettingsKeys.SecurityRotatePassword, true))
         {
             CurrentPairingCode = _services.PairingGenerator.Generate(TimeSpan.FromMinutes(5));
             _services.PairingValidator.Issue(CurrentPairingCode);
         }
-
-        NotifyListeners();
     }
 
-    private static PeerIdentity BuildPeerIdentity(string peerIdText, string? peerNameHint)
+    private void SyncActiveAccessFromPreferences()
     {
-        var cleanId = UserPreferencesStore.NormalizePeerId(peerIdText);
-        var resolvedName = string.IsNullOrWhiteSpace(peerNameHint) ? $"Maview-Node ({cleanId})" : peerNameHint;
-        return new PeerIdentity(new PeerId(cleanId), new PeerName(resolvedName));
+        if (ActiveSession is null)
+        {
+            return;
+        }
+
+        var desired = _services.Preferences.GetFlag(CommonKeys.OptionFullControl, true)
+            ? SessionAccessLevel.FullControl
+            : SessionAccessLevel.ViewOnly;
+        if (_services.ConsentGate.GetGrantedAccess(ActiveSession.Id) != desired)
+        {
+            _services.ConsentGate.RegisterSession(ActiveSession.Id, desired);
+        }
     }
 
     private async Task<bool> StartOutgoingCoreAsync(
@@ -239,11 +238,7 @@ internal sealed class ActiveSessionController
         _services.PairingValidator.Issue(CurrentPairingCode);
         LastCursorPosition = (SimulatedDesktopFrameSource.DefaultWidth / 2, SimulatedDesktopFrameSource.DefaultHeight / 2);
         CurrentConnectionState = ConnectionState.Connected;
-        if (_services.Preferences.GetFlag(CommonKeys.OptionCaptureThumbnail, true))
-        {
-            await CaptureSnapshotCoreAsync(cancellationToken).ConfigureAwait(true);
-        }
-
+        await CaptureSnapshotIfEnabledAsync(cancellationToken).ConfigureAwait(true);
         NotifyListeners();
     }
 
@@ -271,16 +266,23 @@ internal sealed class ActiveSessionController
 
     private async Task FinalizeSessionAsync(SessionRecord session, CancellationToken cancellationToken)
     {
-        var now = _services.TimeProvider.GetUtcNow();
-        session.End(now);
+        await _transport.CloseEncryptedLinkAsync().ConfigureAwait(true);
+        session.End(_services.TimeProvider.GetUtcNow());
         _services.ConsentGate.Revoke(session.Id);
         _services.SessionIndicator.Deactivate(session.Id);
         await _services.SessionRepository.SaveAsync(session, cancellationToken).ConfigureAwait(true);
-        if (_services.Preferences.GetFlag(SettingsKeys.SecurityAuditLog, true))
+        await WriteAuditIfEnabledAsync(AuditAction.SessionEnded, session, cancellationToken).ConfigureAwait(true);
+    }
+
+    private Task WriteAuditIfEnabledAsync(AuditAction action, SessionRecord session, CancellationToken cancellationToken)
+    {
+        if (!_services.Preferences.GetFlag(SettingsKeys.SecurityAuditLog, true))
         {
-            var endAudit = new AuditEntry(now, AuditAction.SessionEnded, session.Peer.Id, session.Id);
-            await _services.AuditLog.WriteAsync(endAudit, cancellationToken).ConfigureAwait(true);
+            return Task.CompletedTask;
         }
+
+        var entry = new AuditEntry(_services.TimeProvider.GetUtcNow(), action, session.Peer.Id, session.Id);
+        return _services.AuditLog.WriteAsync(entry, cancellationToken);
     }
 
     private void NotifyListeners()

@@ -32,6 +32,7 @@ internal sealed class SessionHistoryPanel : Border
     private List<SessionId> _orderedIds = [];
     private ILocalizer? _localizer;
     private ThemeDefinition? _theme;
+    private bool _isCompact;
 
     public SessionHistoryPanel(
         DesktopAppServices services,
@@ -58,6 +59,15 @@ internal sealed class SessionHistoryPanel : Border
         root.Children.Add(_searchInput);
         root.Children.Add(_rowsPanel);
         Child = root;
+    }
+
+    public void ApplyResponsiveLayout(double availableWidth)
+    {
+        _isCompact = availableWidth < 680;
+        foreach (var child in _rowsPanel.Children.OfType<SessionHistoryRowCard>())
+        {
+            child.SetCompactMode(_isCompact);
+        }
     }
 
     public async Task ReloadFromDatabaseAsync()
@@ -165,10 +175,9 @@ internal sealed class SessionHistoryPanel : Border
         {
             if (_recordsById.TryGetValue(id, out var entry))
             {
-                _rowsPanel.Children.Add(new SessionHistoryRowCard(
-                    entry.Record,
-                    entry.Thumbnail,
-                    (_services, _theme, _onReconnect, DeleteBySessionId)));
+                var row = new SessionHistoryRowCard(entry.Record, entry.Thumbnail, (_services, _theme, _onReconnect, DeleteBySessionId));
+                row.SetCompactMode(_isCompact);
+                _rowsPanel.Children.Add(row);
             }
         }
     }

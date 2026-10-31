@@ -12,6 +12,7 @@ using RemoteDesk.Localization;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security;
+using RemoteDesk.Security.Audit;
 using RemoteDesk.Security.Consent;
 using RemoteDesk.Sessions;
 using RemoteDesk.Sessions.Abstractions;
@@ -51,14 +52,11 @@ public sealed class FramePoolAndViewModelLeakTests
         var pool = new FramePool();
         var source = new SimulatedDesktopFrameSource(pool);
         var sessionId = SessionId.CreateNew();
-
         using (var lease = await source.CaptureFrameAsync(sessionId, ct))
         {
             pool.ActiveBufferCount.ShouldBe(1);
-            lease.Memory.Length.ShouldBe(
-                SimulatedDesktopFrameSource.DefaultWidth *
-                SimulatedDesktopFrameSource.DefaultHeight *
-                SimulatedDesktopFrameSource.BytesPerPixel);
+            var expectedBytes = SimulatedDesktopFrameSource.DefaultWidth * SimulatedDesktopFrameSource.DefaultHeight * SimulatedDesktopFrameSource.BytesPerPixel;
+            lease.Memory.Length.ShouldBe(expectedBytes);
         }
 
         pool.ActiveBufferCount.ShouldBe(0);
@@ -202,15 +200,49 @@ public sealed class FramePoolAndViewModelLeakTests
             var firstStarted = await controller.StartOutgoingWithCodeAsync("739 104 825", firstCode, ct);
             var secondCode = $"Mvw-{controller.CurrentPairingCode.Value}";
             var secondStarted = await controller.StartOutgoingWithCodeAsync("518 209 441", secondCode, ct);
+            var activePeerName = controller.ActiveSession?.Peer.Name.Value;
             var echoed = await controller.ExchangeChannelMessageAsync("ping-test", ct);
             var injected = controller.TryInjectInput(120, 90, 1);
             await controller.DisconnectActiveAsync(ct);
 
             firstStarted.ShouldBeTrue();
             secondStarted.ShouldBeTrue();
+            activePeerName.ShouldBe("Design-Studio-X1");
             echoed.ShouldBe("ping-test");
             injected.ShouldBeTrue();
             controller.GetTelemetrySnapshot().RouteMode.ShouldBe(TransportRouteMode.DirectPeerTls);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task SyncClipboardAndToggleFullControl_ActiveSessionController_AuditsClipboardAndSyncsAccessGrant()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tempDir = Path.Combine(Path.GetTempPath(), $"remotedesk-clip-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            await using var provider = BuildFullShellProvider(tempDir);
+            var controller = provider.GetRequiredService<ActiveSessionController>();
+            var prefs = provider.GetRequiredService<UserPreferencesStore>();
+            var auditLog = provider.GetRequiredService<IAuditLog>();
+            await controller.StartOutgoingWithCodeAsync("739 104 825", $"Mvw-{controller.CurrentPairingCode.Value}", ct);
+            var synced = await controller.SyncClipboardAsync("clip-token", ct);
+            prefs.SetFlag(CommonKeys.OptionFullControl, false);
+            var blocked = controller.TryInjectInput(50, 50, 1);
+            var entries = await auditLog.ReadAllAsync(ct);
+            await controller.DisconnectActiveAsync(ct);
+
+            synced.ShouldBe("CLIP:clip-token");
+            blocked.ShouldBeFalse();
+            entries.Select(e => e.Action).ShouldContain(AuditAction.ClipboardSynchronized);
         }
         finally
         {
