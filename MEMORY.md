@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | 020b73b |
+| Last commit | 88ad756 |
 
 ## 2. Module Map
 
@@ -83,7 +83,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Implement capture frame pool, guarded input injector, loopback secure channel, and desktop MVVM view models | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-10-31 | pending | chore | Add dotnet.cmd wrapper so cmd.exe resolves local .NET 10 SDK ahead of system .NET 8 | dotnet.cmd |
+| 2026-10-31 | 88ad756 | feat | Implement capture frame pool, guarded input injector, loopback secure channel, and desktop MVVM view models | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 020b73b | feat | Implement consent gate, single-use pairing codes, session indicator, audit log, and start session handler | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Domain.Tests |
 | 2026-10-31 | e6079a0 | feat | Implement session catalog, SHA-256 verified thumbnail store, bounded cache, and SQLite repository | RemoteDesk.Application, RemoteDesk.Infrastructure, RemoteDesk.Sessions, RemoteDesk.Sessions.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 8b08a56 | feat | Implement collectible extension host, first-party extensions, and unload leak tests | RemoteDesk.Extensions.Abstractions, RemoteDesk.Extensions.Host, extensions/, RemoteDesk.Extensions.Tests, RemoteDesk.Leak.Tests |
