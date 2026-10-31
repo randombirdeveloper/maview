@@ -1,0 +1,23 @@
+services:
+  signaling:
+    build: ../backend
+    ports:
+      - "8443:8443"
+    environment:
+      REMOTEDESK_LISTEN_ADDR: ":8443"
+      REMOTEDESK_RATE_LIMIT_PER_MIN: "60"
+    healthcheck:
+      test: ["CMD", "/signaling", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+
+  relay:
+    build: ../backend
+    entrypoint: ["/relay"]
+    ports:
+      - "8444:8444"
+    environment:
+      REMOTEDESK_LISTEN_ADDR: ":8444"
+    restart: unless-stopped

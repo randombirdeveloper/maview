@@ -20,9 +20,9 @@ Rules for this file:
 | UI | Avalonia UI |
 | Languages shipped | en, tr |
 | Default theme | Dark Gray background, Red primary |
-| Backend | Not started (Go, when needed) |
+| Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-10-31 |
-| Last commit | 8f617db |
+| Last commit | 42203ee |
 
 ## 2. Module Map
 
@@ -43,7 +43,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
 | RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
-| backend | Signaling and relay in Go | none | not started |
+| backend | Signaling and relay in Go | Server, PeerRegistry, PairingStore, Hub, CiphertextRelay | implemented |
 
 ## 3. Architecture Decisions
 
@@ -55,6 +55,7 @@ Use this map to open only the files you need.
 | ADR-004 | 2026-10-31 | Locale data in JSON files per module per language | Adding a language needs no code change |
 | ADR-005 | 2026-10-31 | Theme = background scheme + primary palette | Independent choice of mode and accent color |
 | ADR-006 | 2026-10-31 | Sessions keyed by SessionId (GUID v7), thumbnails stored under that id | Prevents mixing sessions and images |
+| ADR-007 | 2026-10-31 | Go 1.25 signaling and ciphertext relay with direct P2P ECDH fallback | Supports both local peer-to-peer and remote NAT traversal |
 
 ## 4. Conventions Learned
 
@@ -83,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | feat | Add ECDH+AES-GCM TCP peer transport node, packet framing codec, signaling client, and live telemetry tracker | RemoteDesk.Transport, RemoteDesk.Leak.Tests |
+| 2026-10-31 | pending | feat | Add Go 1.25 signaling and ciphertext relay backend with distroless Dockerfile and dev Compose | backend/, docker/compose.dev.yml |
+| 2026-10-31 | 42203ee | feat | Add ECDH+AES-GCM TCP peer transport node, packet framing codec, signaling client, and live telemetry tracker | RemoteDesk.Transport, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 8f617db | feat | Add configurable pairing code guard, self-connection protection, and extended audit actions | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Localization, locales/, RemoteDesk.Domain.Tests |
 | 2026-10-31 | 3a8a68a | feat | Wire all core modules into desktop shell with live session stage, SQLite history thumbnails, security/extension center, and persistent preferences | RemoteDesk.Desktop, RemoteDesk.Capture, RemoteDesk.Security, RemoteDesk.Sessions, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 795a98f | feat | Replace studio button text with icon-only palette button and remove top header TLS status badge | RemoteDesk.Desktop |
