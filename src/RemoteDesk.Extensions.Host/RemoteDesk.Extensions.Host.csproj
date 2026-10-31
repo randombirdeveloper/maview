@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\RemoteDesk.Extensions.Abstractions\RemoteDesk.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Infrastructure\RemoteDesk.Infrastructure.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Localization\RemoteDesk.Localization.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Theming\RemoteDesk.Theming.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RemoteDesk.Extensions.Tests" />
+  </ItemGroup>
+</Project>

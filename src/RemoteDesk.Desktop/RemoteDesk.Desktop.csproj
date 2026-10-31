@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\RemoteDesk.Application\RemoteDesk.Application.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Capture\RemoteDesk.Capture.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Domain\RemoteDesk.Domain.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Extensions.Abstractions\RemoteDesk.Extensions.Abstractions.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Extensions.Host\RemoteDesk.Extensions.Host.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Infrastructure\RemoteDesk.Infrastructure.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Input\RemoteDesk.Input.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Localization\RemoteDesk.Localization.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Security\RemoteDesk.Security.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Sessions\RemoteDesk.Sessions.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Theming\RemoteDesk.Theming.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Transport\RemoteDesk.Transport.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+</Project>

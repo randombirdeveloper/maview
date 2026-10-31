@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\RemoteDesk.Application\RemoteDesk.Application.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Domain\RemoteDesk.Domain.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Infrastructure\RemoteDesk.Infrastructure.csproj" />
+    <ProjectReference Include="..\RemoteDesk.Localization\RemoteDesk.Localization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+</Project>

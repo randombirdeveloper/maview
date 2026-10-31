@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\RemoteDesk.Domain\RemoteDesk.Domain.csproj" />
+  </ItemGroup>
+</Project>

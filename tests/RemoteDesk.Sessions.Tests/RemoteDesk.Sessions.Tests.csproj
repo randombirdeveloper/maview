@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RemoteDesk.Domain\RemoteDesk.Domain.csproj" />
+    <ProjectReference Include="..\..\src\RemoteDesk.Application\RemoteDesk.Application.csproj" />
+    <ProjectReference Include="..\..\src\RemoteDesk.Infrastructure\RemoteDesk.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\RemoteDesk.Sessions\RemoteDesk.Sessions.csproj" />
+    <ProjectReference Include="..\..\src\RemoteDesk.Localization\RemoteDesk.Localization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="NSubstitute" />
+  </ItemGroup>
+</Project>

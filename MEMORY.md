@@ -15,14 +15,14 @@ Rules for this file:
 | Field | Value |
 |---|---|
 | Name | RemoteDesk (placeholder) |
-| Phase | Bootstrap |
+| Phase | Foundation |
 | Runtime | .NET 10, C# 14 |
 | UI | Avalonia UI |
 | Languages shipped | en, tr |
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | none yet |
+| Last commit | 114d2f1 |
 
 ## 2. Module Map
 
@@ -30,19 +30,19 @@ Use this map to open only the files you need.
 
 | Module | Purpose | Key public contracts | Status |
 |---|---|---|---|
-| RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity | planned |
-| RemoteDesk.Application | Use cases, ports | IStartSessionHandler, ISessionRepository | planned |
-| RemoteDesk.Infrastructure | SQLite, file storage, clock | SqliteSessionRepository | planned |
-| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, FramePool | planned |
-| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector | planned |
-| RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | planned |
-| RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog | planned |
-| RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore | planned |
-| RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog | planned |
-| RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition | planned |
-| RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionManifest | planned |
-| RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost | planned |
-| RemoteDesk.Desktop | Views, view models, composition root | App | planned |
+| RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity | scaffolded |
+| RemoteDesk.Application | Use cases, ports | IStartSessionHandler, ISessionRepository | scaffolded |
+| RemoteDesk.Infrastructure | SQLite, file storage, clock | SqliteSessionRepository | scaffolded |
+| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, FramePool | scaffolded |
+| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector | scaffolded |
+| RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel | scaffolded |
+| RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog | scaffolded |
+| RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore | scaffolded |
+| RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog | scaffolded |
+| RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition | scaffolded |
+| RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionManifest | scaffolded |
+| RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost | scaffolded |
+| RemoteDesk.Desktop | Views, view models, composition root | App | scaffolded |
 | backend | Signaling and relay in Go | none | not started |
 
 ## 3. Architecture Decisions
@@ -58,14 +58,13 @@ Use this map to open only the files you need.
 
 ## 4. Conventions Learned
 
-- Add entries here when a non-obvious rule is discovered during work.
+- Central packages pinned in `Directory.Packages.props`: Roslynator.Analyzers 4.13.1, Meziantou.Analyzer 2.0.189, IDisposableAnalyzers 4.0.8, Microsoft.Data.Sqlite 10.0.14, Microsoft.Extensions.DependencyInjection 10.0.14, Avalonia 11.2.3, xunit.v3 1.1.0, Shouldly 4.3.0, NSubstitute 5.3.0, NetArchTest.Rules 1.3.2.
+- `GenerateDocumentationFile` is enabled in `Directory.Build.props` so `IDE0005` executes during `dotnet build`.
 
 ## 5. Open Tasks
 
 | ID | Priority | Task | Owner |
 |---|---|---|---|
-| T-001 | High | Create solution, Directory.Build.props, analyzers, .editorconfig | unassigned |
-| T-002 | High | Install scripts/check-rules.sh as pre-commit hook | unassigned |
 | T-003 | High | Implement Localization module with en and tr catalogs | unassigned |
 | T-004 | High | Implement Theming module with background schemes and palettes | unassigned |
 | T-005 | Medium | Implement Extensions.Host with collectible contexts | unassigned |
@@ -84,7 +83,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | docs | Add AGENT.md, SKILL.md, MEMORY.md and skill set | root, skills/ |
+| 2026-10-31 | pending | chore | Create solution, build props, analyzers, architecture tests, and pre-commit hook | RemoteDesk.sln, Directory.Build.props, Directory.Packages.props, .editorconfig, src/, tests/ |
+| 2026-10-31 | 114d2f1 | docs | Add AGENT.md, SKILL.md, MEMORY.md and skill set | root, skills/, scripts/ |
 
 Entry template:
 

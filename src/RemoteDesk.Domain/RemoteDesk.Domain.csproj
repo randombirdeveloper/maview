@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="RemoteDesk.Domain.Tests" />
+  </ItemGroup>
+</Project>
