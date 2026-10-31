@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\RemoteDesk.Application\RemoteDesk.Application.csproj" />
     <ProjectReference Include="..\RemoteDesk.Capture\RemoteDesk.Capture.csproj" />
@@ -15,9 +18,19 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="RemoteDesk.Leak.Tests" />
   </ItemGroup>
+  <Target Name="CopyToRootBuildFolder" AfterTargets="Build">
+    <ItemGroup>
+      <DesktopBuildOutput Include="$(TargetDir)**\*.*" />
+      <LocaleAssets Include="$(MSBuildThisFileDirectory)..\..\locales\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DesktopBuildOutput)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(LocaleAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\locales\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

@@ -3,7 +3,7 @@ using RemoteDesk.Desktop.ViewModels;
 
 namespace RemoteDesk.Desktop;
 
-public static class DesktopServiceCollectionExtensions
+internal static class DesktopServiceCollectionExtensions
 {
     public static IServiceCollection AddRemoteDeskDesktop(this IServiceCollection services)
     {

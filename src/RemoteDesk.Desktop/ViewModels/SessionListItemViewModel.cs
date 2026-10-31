@@ -2,7 +2,7 @@ using RemoteDesk.Domain;
 
 namespace RemoteDesk.Desktop.ViewModels;
 
-public sealed record SessionListItemViewModel(
+internal sealed record SessionListItemViewModel(
     SessionId SessionId,
     string PeerDisplayName,
     string FormattedDate,

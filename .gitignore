@@ -1,5 +1,7 @@
 bin/
 obj/
+build/
+publish/
 .vs/
 .idea/
 *.user

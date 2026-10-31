@@ -9,7 +9,7 @@ using RemoteDesk.Theming.Runtime;
 
 namespace RemoteDesk.Desktop.ViewModels;
 
-public abstract class ViewModelBase : DisposableBase, INotifyPropertyChanged
+internal abstract class ViewModelBase : DisposableBase, INotifyPropertyChanged
 {
     private readonly SubscriptionBag _subscriptions = new();
 
