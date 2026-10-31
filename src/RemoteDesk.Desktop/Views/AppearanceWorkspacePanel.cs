@@ -4,10 +4,10 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using RemoteDesk.Desktop.Controls;
 using RemoteDesk.Desktop.Icons;
+using RemoteDesk.Desktop.Infrastructure;
 using RemoteDesk.Domain;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
-using RemoteDesk.Theming.Abstractions;
 using RemoteDesk.Theming.Composition;
 using RemoteDesk.Theming.Tokens;
 
@@ -22,8 +22,8 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
     private readonly SettingsCategoryCard _securityCard;
     private readonly Border _topCard = new()
     {
-        CornerRadius = new CornerRadius(12),
-        Padding = new Thickness(22),
+        CornerRadius = new CornerRadius(16),
+        Padding = new Thickness(24),
         BorderThickness = new Thickness(1)
     };
 
@@ -47,23 +47,21 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
     private readonly PathIcon _paletteIcon;
 
     public AppearanceWorkspacePanel(
-        ILocalizationService localization,
-        IThemeService themeService,
+        DesktopAppServices services,
         Action onChanged,
         Action onOpenStudio)
     {
-        ArgumentNullException.ThrowIfNull(localization);
-        ArgumentNullException.ThrowIfNull(themeService);
+        ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(onChanged);
         ArgumentNullException.ThrowIfNull(onOpenStudio);
-        _localization = localization;
+        _localization = services.Localization;
         _paletteIcon = VectorIconFactory.Create(LucideIconKind.Palette, 20, Brushes.White);
-        _languageDropdown = new LanguageDropdownControl(localization, themeService, onChanged);
+        _languageDropdown = new LanguageDropdownControl(services.Localization, services.ThemeService, onChanged);
         _openStudioBtn.Content = _paletteIcon;
         _openStudioBtn.Click += (_, _) => onOpenStudio();
-        _systemCard = CreateSystemCard();
-        _performanceCard = CreatePerformanceCard();
-        _securityCard = CreateSecurityCard();
+        _systemCard = CreateSystemCard(services.Preferences);
+        _performanceCard = CreatePerformanceCard(services.Preferences);
+        _securityCard = CreateSecurityCard(services.Preferences);
         Spacing = 18;
         _topCard.Child = BuildTopCardContent();
         Children.Add(_topCard);
@@ -157,7 +155,7 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
         return grid;
     }
 
-    private static SettingsCategoryCard CreateSystemCard() =>
+    private static SettingsCategoryCard CreateSystemCard(UserPreferencesStore preferences) =>
         new(
             LucideIconKind.Monitor,
             SettingsKeys.SectionSystem,
@@ -167,9 +165,10 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
                 (SettingsKeys.SystemMinimizeToTray, true),
                 (SettingsKeys.SystemStartMinimized, false),
                 (SettingsKeys.SystemPreventSleep, true)
-            });
+            },
+            preferences);
 
-    private static SettingsCategoryCard CreatePerformanceCard() =>
+    private static SettingsCategoryCard CreatePerformanceCard(UserPreferencesStore preferences) =>
         new(
             LucideIconKind.Activity,
             SettingsKeys.SectionPerformance,
@@ -179,17 +178,19 @@ internal sealed class AppearanceWorkspacePanel : StackPanel
                 (SettingsKeys.SessionAdaptiveBitrate, true),
                 (SettingsKeys.ThumbnailsEnabled, true),
                 (SettingsKeys.SessionHighFps, false)
-            });
+            },
+            preferences);
 
-    private static SettingsCategoryCard CreateSecurityCard() =>
+    private static SettingsCategoryCard CreateSecurityCard(UserPreferencesStore preferences) =>
         new(
             LucideIconKind.Shield,
             SettingsKeys.SectionSecurity,
             new (LocaleKey, bool)[]
             {
                 (SettingsKeys.SecurityRequireConsent, true),
-                (SettingsKeys.SecurityRotatePassword, false),
+                (SettingsKeys.SecurityRotatePassword, true),
                 (SettingsKeys.SecurityLockOnEnd, false),
                 (SettingsKeys.SecurityAuditLog, true)
-            });
+            },
+            preferences);
 }

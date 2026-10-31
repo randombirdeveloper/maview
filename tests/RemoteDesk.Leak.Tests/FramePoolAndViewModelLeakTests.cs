@@ -2,11 +2,13 @@ using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using RemoteDesk.Capture;
 using RemoteDesk.Desktop;
+using RemoteDesk.Desktop.Infrastructure;
 using RemoteDesk.Desktop.ViewModels;
 using RemoteDesk.Domain;
 using RemoteDesk.Input;
 using RemoteDesk.Localization;
 using RemoteDesk.Localization.Abstractions;
+using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security.Consent;
 using RemoteDesk.Sessions.Abstractions;
 using RemoteDesk.Theming;
@@ -36,6 +38,52 @@ public sealed class FramePoolAndViewModelLeakTests
         using var primary = pool.Rent(1024);
         pool.ActiveBufferCount.ShouldBe(1);
         return primary.Share();
+    }
+
+    [Fact]
+    public async Task CaptureFrameAsync_SimulatedDesktopFrameSource_RentsAndReturnsBufferWithoutLeak()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pool = new FramePool();
+        var source = new SimulatedDesktopFrameSource(pool);
+        var sessionId = SessionId.CreateNew();
+
+        using (var lease = await source.CaptureFrameAsync(sessionId, ct))
+        {
+            pool.ActiveBufferCount.ShouldBe(1);
+            lease.Memory.Length.ShouldBe(
+                SimulatedDesktopFrameSource.DefaultWidth *
+                SimulatedDesktopFrameSource.DefaultHeight *
+                SimulatedDesktopFrameSource.BytesPerPixel);
+        }
+
+        pool.ActiveBufferCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public void SetFlagAndApprovePeer_UserPreferencesStore_PersistsToDiskAndSyncsUnattendedPolicy()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"remotedesk-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            var policy = new UnattendedAccessPolicy();
+            var store = new UserPreferencesStore(tempPath, policy);
+            store.SetFlag(CommonKeys.OptionUnattended, true);
+            store.ApprovePeer("739 104 825");
+
+            var reloadedPolicy = new UnattendedAccessPolicy();
+            var reloadedStore = new UserPreferencesStore(tempPath, reloadedPolicy);
+
+            reloadedStore.GetFlag(CommonKeys.OptionUnattended, false).ShouldBeTrue();
+            reloadedPolicy.CanAutoApprove(new PeerId("739 104 825")).ShouldBeTrue();
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using RemoteDesk.Localization.Keys;
 
 namespace RemoteDesk.Sessions.Catalog;
 
-internal sealed class SessionTitleFormatter(ILocalizer localizer)
+public sealed class SessionTitleFormatter(ILocalizer localizer)
 {
     public string Format(SessionRecord record)
     {

@@ -1,0 +1,162 @@
+using System.Text.Json;
+using RemoteDesk.Domain;
+using RemoteDesk.Localization.Keys;
+using RemoteDesk.Security.Consent;
+
+namespace RemoteDesk.Desktop.Infrastructure;
+
+internal sealed class UserPreferencesStore
+{
+    private readonly string _filePath;
+    private readonly UnattendedAccessPolicy _unattendedPolicy;
+    private readonly Dictionary<string, bool> _flags = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _trustedPeers = new(StringComparer.Ordinal);
+
+    public UserPreferencesStore(string filePath, UnattendedAccessPolicy unattendedPolicy)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        ArgumentNullException.ThrowIfNull(unattendedPolicy);
+        _filePath = filePath;
+        _unattendedPolicy = unattendedPolicy;
+        SeedDefaultFlags();
+        LoadFromDisk();
+        SyncUnattendedPolicy();
+    }
+
+    public IReadOnlyCollection<string> TrustedPeers => _trustedPeers;
+
+    public bool GetFlag(LocaleKey key, bool fallback = true) =>
+        _flags.TryGetValue(key.Value, out var value) ? value : fallback;
+
+    public void SetFlag(LocaleKey key, bool value)
+    {
+        _flags[key.Value] = value;
+        SyncUnattendedPolicy();
+        SaveToDisk();
+    }
+
+    public void ApprovePeer(string peerIdText)
+    {
+        if (string.IsNullOrWhiteSpace(peerIdText))
+        {
+            return;
+        }
+
+        var normalized = NormalizePeerId(peerIdText);
+        _trustedPeers.Add(normalized);
+        _unattendedPolicy.ApprovePeer(new PeerId(normalized));
+        SyncUnattendedPolicy();
+        SaveToDisk();
+    }
+
+    public static string NormalizePeerId(string raw)
+    {
+        var trimmed = raw.Trim();
+        return string.IsNullOrEmpty(trimmed) ? "739 104 825" : trimmed;
+    }
+
+    private void SeedDefaultFlags()
+    {
+        _flags[SettingsKeys.SystemAutostart.Value] = true;
+        _flags[SettingsKeys.SystemMinimizeToTray.Value] = true;
+        _flags[SettingsKeys.SystemStartMinimized.Value] = false;
+        _flags[SettingsKeys.SystemPreventSleep.Value] = true;
+        _flags[SettingsKeys.SessionHardwareAccel.Value] = true;
+        _flags[SettingsKeys.SessionAdaptiveBitrate.Value] = true;
+        _flags[SettingsKeys.ThumbnailsEnabled.Value] = true;
+        _flags[SettingsKeys.SessionHighFps.Value] = false;
+        _flags[SettingsKeys.SecurityRequireConsent.Value] = true;
+        _flags[SettingsKeys.SecurityRotatePassword.Value] = true;
+        _flags[SettingsKeys.SecurityLockOnEnd.Value] = false;
+        _flags[SettingsKeys.SecurityAuditLog.Value] = true;
+        _flags[CommonKeys.OptionFullControl.Value] = true;
+        _flags[CommonKeys.OptionFileTransfer.Value] = true;
+        _flags[CommonKeys.OptionClipboardSync.Value] = true;
+        _flags[CommonKeys.OptionCaptureThumbnail.Value] = true;
+        _flags[CommonKeys.OptionUnattended.Value] = false;
+        _trustedPeers.Add("518 209 441");
+    }
+
+    private void SyncUnattendedPolicy()
+    {
+        foreach (var peer in _trustedPeers)
+        {
+            _unattendedPolicy.ApprovePeer(new PeerId(peer));
+        }
+
+        var allowUnattended = GetFlag(CommonKeys.OptionUnattended, false) ||
+                              !GetFlag(SettingsKeys.SecurityRequireConsent, true);
+        if (allowUnattended)
+        {
+            var access = GetFlag(CommonKeys.OptionFullControl, true)
+                ? SessionAccessLevel.FullControl
+                : SessionAccessLevel.ViewOnly;
+            _unattendedPolicy.Enable(access);
+            return;
+        }
+
+        _unattendedPolicy.Disable();
+    }
+
+    private void LoadFromDisk()
+    {
+        if (!File.Exists(_filePath))
+        {
+            return;
+        }
+
+        var json = File.ReadAllText(_filePath);
+        var model = JsonSerializer.Deserialize<PreferencesPayload>(json);
+        if (model is null)
+        {
+            return;
+        }
+
+        ApplyLoadedFlags(model.Flags);
+        ApplyLoadedPeers(model.TrustedPeers);
+    }
+
+    private void ApplyLoadedFlags(Dictionary<string, bool>? loadedFlags)
+    {
+        if (loadedFlags is null)
+        {
+            return;
+        }
+
+        foreach (var (key, val) in loadedFlags)
+        {
+            _flags[key] = val;
+        }
+    }
+
+    private void ApplyLoadedPeers(string[]? loadedPeers)
+    {
+        if (loadedPeers is null)
+        {
+            return;
+        }
+
+        _trustedPeers.Clear();
+        foreach (var peer in loadedPeers)
+        {
+            if (!string.IsNullOrWhiteSpace(peer))
+            {
+                _trustedPeers.Add(peer);
+            }
+        }
+    }
+
+    private void SaveToDisk()
+    {
+        var dir = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrEmpty(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        var payload = new PreferencesPayload(_flags, _trustedPeers.Order(StringComparer.Ordinal).ToArray());
+        File.WriteAllText(_filePath, JsonSerializer.Serialize(payload));
+    }
+
+    private sealed record PreferencesPayload(Dictionary<string, bool>? Flags, string[]? TrustedPeers);
+}

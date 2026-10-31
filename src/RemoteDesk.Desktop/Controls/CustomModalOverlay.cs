@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RemoteDesk.Desktop.Icons;
+using RemoteDesk.Domain;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
+using RemoteDesk.Security.Consent;
 using RemoteDesk.Theming.Composition;
 using RemoteDesk.Theming.Tokens;
 
@@ -14,25 +16,34 @@ internal sealed class CustomModalOverlay : Border
 {
     private readonly Border _dialogCard = new()
     {
-        Width = 480,
-        CornerRadius = new CornerRadius(14),
+        Width = 500,
+        CornerRadius = new CornerRadius(16),
         BorderThickness = new Thickness(1.5),
-        Padding = new Thickness(24),
+        Padding = new Thickness(26),
         HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center
+    };
+
+    private readonly Border _iconBadge = new()
+    {
+        Width = 42,
+        Height = 42,
+        CornerRadius = new CornerRadius(12),
         VerticalAlignment = VerticalAlignment.Center
     };
 
     private readonly PathIcon _headerIcon;
     private readonly PathIcon _closeIcon;
     private readonly PathIcon _acceptIcon;
-    private readonly TextBlock _titleBlock = new() { FontSize = 18, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _titleBlock = new() { FontSize = 19, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _bodyBlock = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap };
     private readonly StyledCheckBox _modalControlCheck = new(initialChecked: true);
-    private readonly StyledCheckBox _modalTransferCheck = new(initialChecked: false);
-    private readonly Button _acceptBtn = new() { Padding = new Thickness(18, 10), CornerRadius = new CornerRadius(8) };
-    private readonly Button _declineBtn = new() { Padding = new Thickness(18, 10), CornerRadius = new CornerRadius(8) };
-    private readonly Button _closeBtn = new() { Padding = new Thickness(8), CornerRadius = new CornerRadius(6) };
-    private readonly TextBlock _acceptLabel = new() { FontWeight = FontWeight.SemiBold };
+    private readonly StyledCheckBox _modalTransferCheck = new(initialChecked: true);
+    private readonly Button _acceptBtn = new() { Padding = new Thickness(20, 10), CornerRadius = new CornerRadius(10) };
+    private readonly Button _declineBtn = new() { Padding = new Thickness(20, 10), CornerRadius = new CornerRadius(10) };
+    private readonly Button _closeBtn = new() { Padding = new Thickness(8), CornerRadius = new CornerRadius(8) };
+    private readonly TextBlock _acceptLabel = new() { FontWeight = FontWeight.Bold };
+    private TaskCompletionSource<ConsentDecision>? _pendingConsent;
 
     public CustomModalOverlay()
     {
@@ -40,12 +51,26 @@ internal sealed class CustomModalOverlay : Border
         _headerIcon = VectorIconFactory.Create(LucideIconKind.UserCheck, 22, Brushes.White);
         _closeIcon = VectorIconFactory.Create(LucideIconKind.Close, 16, Brushes.White);
         _acceptIcon = VectorIconFactory.Create(LucideIconKind.Check, 16, Brushes.White);
+        _iconBadge.Child = _headerIcon;
         _closeBtn.Content = _closeIcon;
-        _closeBtn.Click += (_, _) => Hide();
-        _acceptBtn.Click += (_, _) => Hide();
-        _declineBtn.Click += (_, _) => Hide();
+        _closeBtn.Click += (_, _) => CompleteConsent(isGranted: false);
+        _acceptBtn.Click += (_, _) => CompleteConsent(isGranted: true);
+        _declineBtn.Click += (_, _) => CompleteConsent(isGranted: false);
         _dialogCard.Child = BuildDialogStack();
         Child = _dialogCard;
+    }
+
+    public Task<ConsentDecision> RequestConsentAsync(ConsentPrompt prompt, ILocalizer localizer)
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+        ArgumentNullException.ThrowIfNull(localizer);
+        _pendingConsent?.TrySetResult(new ConsentDecision(false, SessionAccessLevel.None, DateTimeOffset.UtcNow));
+        var tcs = new TaskCompletionSource<ConsentDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingConsent = tcs;
+        _modalControlCheck.SetChecked(prompt.RequestedAccess == SessionAccessLevel.FullControl);
+        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["peer"] = prompt.Peer.Name.Value };
+        ShowModal(localizer[CommonKeys.ModalConsentTitle], localizer.Format(SecurityKeys.ConsentPrompt, args));
+        return tcs.Task;
     }
 
     public void ShowModal(string title, string message)
@@ -55,7 +80,7 @@ internal sealed class CustomModalOverlay : Border
         IsVisible = true;
     }
 
-    public void Hide() => IsVisible = false;
+    public void Hide() => CompleteConsent(isGranted: false);
 
     public void ApplyLocalization(ILocalizer localizer)
     {
@@ -70,9 +95,10 @@ internal sealed class CustomModalOverlay : Border
     {
         ArgumentNullException.ThrowIfNull(theme);
         var bg = theme.GetColor(ThemeToken.Background);
-        Background = new SolidColorBrush(new Color(215, bg.Red, bg.Green, bg.Blue));
+        Background = new SolidColorBrush(new Color(220, bg.Red, bg.Green, bg.Blue));
         _dialogCard.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
         _dialogCard.BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
+        _iconBadge.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
         _headerIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
         _closeIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextSecondary);
         _closeBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
@@ -81,6 +107,22 @@ internal sealed class CustomModalOverlay : Border
         _modalControlCheck.ApplyTheme(theme);
         _modalTransferCheck.ApplyTheme(theme);
         StyleButtons(theme);
+    }
+
+    private void CompleteConsent(bool isGranted)
+    {
+        IsVisible = false;
+        var pending = _pendingConsent;
+        _pendingConsent = null;
+        if (pending is null)
+        {
+            return;
+        }
+
+        var access = !isGranted
+            ? SessionAccessLevel.None
+            : (_modalControlCheck.IsChecked ? SessionAccessLevel.FullControl : SessionAccessLevel.ViewOnly);
+        pending.TrySetResult(new ConsentDecision(isGranted, access, DateTimeOffset.UtcNow));
     }
 
     private StackPanel BuildDialogStack()
@@ -96,11 +138,11 @@ internal sealed class CustomModalOverlay : Border
 
     private Grid BuildHeaderGrid()
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
-        Grid.SetColumn(_headerIcon, 0);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 14 };
+        Grid.SetColumn(_iconBadge, 0);
         Grid.SetColumn(_titleBlock, 1);
         Grid.SetColumn(_closeBtn, 2);
-        grid.Children.Add(_headerIcon);
+        grid.Children.Add(_iconBadge);
         grid.Children.Add(_titleBlock);
         grid.Children.Add(_closeBtn);
         return grid;

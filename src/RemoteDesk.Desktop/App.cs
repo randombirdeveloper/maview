@@ -1,10 +1,16 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
 using Microsoft.Extensions.DependencyInjection;
+using RemoteDesk.Capture;
+using RemoteDesk.Desktop.Infrastructure;
+using RemoteDesk.Extensions.Host;
+using RemoteDesk.Infrastructure;
+using RemoteDesk.Input;
 using RemoteDesk.Localization;
-using RemoteDesk.Localization.Abstractions;
+using RemoteDesk.Security;
+using RemoteDesk.Sessions;
 using RemoteDesk.Theming;
-using RemoteDesk.Theming.Abstractions;
+using RemoteDesk.Transport;
 
 namespace RemoteDesk.Desktop;
 
@@ -17,9 +23,11 @@ internal sealed class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var provider = BuildServices();
-            desktop.MainWindow = new MainWindow(
-                provider.GetRequiredService<ILocalizationService>(),
-                provider.GetRequiredService<IThemeService>());
+            var window = new MainWindow(
+                provider.GetRequiredService<DesktopAppServices>(),
+                provider.GetRequiredService<ActiveSessionController>(),
+                provider.GetRequiredService<SessionBootstrapSeeder>());
+            desktop.MainWindow = window;
             desktop.Exit += (_, _) => provider.Dispose();
         }
 
@@ -29,14 +37,38 @@ internal sealed class App : Avalonia.Application
     private static ServiceProvider BuildServices()
     {
         var services = new ServiceCollection();
-        var localesPath = ResolveLocalesDirectory();
+        var appData = ResolveAppDataDirectory();
+        var consentBridge = new ConsentModalBridge();
+        services.AddSingleton(TimeProvider.System);
+        RegisterCoreModules(services, appData, consentBridge);
+        services.AddRemoteDeskDesktopShell(Path.Combine(appData, "preferences.json"), consentBridge);
+        return services.BuildServiceProvider();
+    }
+
+    private static void RegisterCoreModules(
+        ServiceCollection services,
+        string appData,
+        ConsentModalBridge consentBridge)
+    {
+        var dbPath = Path.Combine(appData, "sessions.db");
+        services.AddRemoteDeskLocalization(ResolveLocalesDirectory());
+        services.AddRemoteDeskTheming(Path.Combine(appData, "theme.json"));
+        services.AddRemoteDeskInfrastructure($"Data Source={dbPath};Pooling=False");
+        services.AddRemoteDeskSessions(appData);
+        services.AddRemoteDeskSecurity(Path.Combine(appData, "audit.jsonl"), consentBridge.PromptAsync);
+        services.AddRemoteDeskCapture();
+        services.AddRemoteDeskInput();
+        services.AddRemoteDeskTransport();
+        services.AddRemoteDeskExtensionHost();
+    }
+
+    private static string ResolveAppDataDirectory()
+    {
         var appData = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Maview");
         Directory.CreateDirectory(appData);
-        services.AddRemoteDeskLocalization(localesPath);
-        services.AddRemoteDeskTheming(Path.Combine(appData, "theme.json"));
-        return services.BuildServiceProvider();
+        return appData;
     }
 
     private static string ResolveLocalesDirectory()

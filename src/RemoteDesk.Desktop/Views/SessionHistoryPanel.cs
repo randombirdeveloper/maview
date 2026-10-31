@@ -2,9 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using RemoteDesk.Desktop.Controls;
 using RemoteDesk.Desktop.Icons;
+using RemoteDesk.Desktop.Infrastructure;
+using RemoteDesk.Domain;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
+using RemoteDesk.Sessions.Retention;
+using RemoteDesk.Sessions.Thumbnails;
 using RemoteDesk.Theming.Composition;
 using RemoteDesk.Theming.Tokens;
 
@@ -12,36 +17,58 @@ namespace RemoteDesk.Desktop.Views;
 
 internal sealed class SessionHistoryPanel : Border
 {
-    private readonly Action<string> _onReconnect;
-    private readonly TextBlock _headerTitle = new() { FontSize = 18, FontWeight = FontWeight.Bold };
+    private readonly DesktopAppServices _services;
+    private readonly ActiveSessionController _controller;
+    private readonly Action<SessionRecord> _onReconnect;
+    private readonly TextBlock _headerTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _countText = new() { FontSize = 12, FontWeight = FontWeight.Bold };
+    private readonly Border _countBadge = new() { CornerRadius = new CornerRadius(6), Padding = new Thickness(9, 4), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _sweepBtn = new() { Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(8) };
+    private readonly Button _refreshBtn = new() { Padding = new Thickness(10, 7), CornerRadius = new CornerRadius(8) };
+    private readonly PathIcon _refreshIcon;
     private readonly StackPanel _rowsPanel = new() { Spacing = 10 };
-    private readonly List<(string PeerName, string PeerId, string Duration)> _entries =
-    [
-        ("Workstation-PRO", "739 104 825", "42 min • TLS 1.3"),
-        ("Design-Studio-X1", "518 209 441", "18 min • TLS 1.3"),
-        ("Production-Node", "309 884 112", "9 min • TLS 1.3")
-    ];
-
+    private readonly Dictionary<SessionId, (SessionRecord Record, ThumbnailReadResult Thumbnail)> _recordsById = [];
+    private List<SessionId> _orderedIds = [];
     private ILocalizer? _localizer;
     private ThemeDefinition? _theme;
 
-    public SessionHistoryPanel(Action<string> onReconnect)
+    public SessionHistoryPanel(
+        DesktopAppServices services,
+        ActiveSessionController controller,
+        Action<SessionRecord> onReconnect)
     {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(onReconnect);
+        _services = services;
+        _controller = controller;
         _onReconnect = onReconnect;
-        CornerRadius = new CornerRadius(14);
+        _refreshIcon = VectorIconFactory.Create(LucideIconKind.Refresh, 15, Brushes.White);
+        _countBadge.Child = _countText;
+        _refreshBtn.Content = _refreshIcon;
+        CornerRadius = new CornerRadius(16);
         Padding = new Thickness(24);
         BorderThickness = new Thickness(1);
-        var root = new StackPanel { Spacing = 14 };
-        root.Children.Add(_headerTitle);
+        _sweepBtn.Click += async (_, _) => await SweepExpiredSessionsAsync().ConfigureAwait(true);
+        _refreshBtn.Click += async (_, _) => await ReloadFromDatabaseAsync().ConfigureAwait(true);
+        var root = new StackPanel { Spacing = 16 };
+        root.Children.Add(BuildHeaderGrid());
         root.Children.Add(_rowsPanel);
         Child = root;
     }
 
-    public void AddSession(string peerId)
+    public async Task ReloadFromDatabaseAsync()
     {
-        var clean = string.IsNullOrWhiteSpace(peerId) ? "739 104 825" : peerId.Trim();
-        _entries.Insert(0, ($"Maview-Host ({clean})", clean, "1 min • TLS 1.3"));
+        var list = await _services.SessionCatalog.ListAsync(CancellationToken.None).ConfigureAwait(true);
+        _recordsById.Clear();
+        _orderedIds = list.Select(s => s.Id).ToList();
+        foreach (var session in list)
+        {
+            var thumb = await _services.ThumbnailStore.ReadVerifiedAsync(session.Id, CancellationToken.None).ConfigureAwait(true);
+            _services.ThumbnailCache.TryTouch(session.Id);
+            _recordsById[session.Id] = (session, thumb);
+        }
+
         RebuildRows();
     }
 
@@ -50,6 +77,8 @@ internal sealed class SessionHistoryPanel : Border
         ArgumentNullException.ThrowIfNull(localizer);
         _localizer = localizer;
         _headerTitle.Text = localizer[SessionKeys.ListTitle];
+        _sweepBtn.Content = localizer[SessionKeys.SweepExpiredAction];
+        UpdateCountBadge(localizer);
         RebuildRows();
     }
 
@@ -60,7 +89,35 @@ internal sealed class SessionHistoryPanel : Border
         Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
         BorderBrush = ThemeBrushMap.Resolve(theme, ThemeToken.Border);
         _headerTitle.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
+        _countBadge.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
+        _countText.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
+        _sweepBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated);
+        _sweepBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
+        _refreshBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
+        _refreshIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
         RebuildRows();
+    }
+
+    private Grid BuildHeaderGrid()
+    {
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(_headerTitle);
+        left.Children.Add(_countBadge);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        right.Children.Add(_sweepBtn);
+        right.Children.Add(_refreshBtn);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        Grid.SetColumn(left, 0);
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        return grid;
+    }
+
+    private void UpdateCountBadge(ILocalizer localizer)
+    {
+        var args = new Dictionary<string, object?>(StringComparer.Ordinal) { ["count"] = _orderedIds.Count };
+        _countText.Text = localizer.Format(SessionKeys.Count, args);
     }
 
     private void RebuildRows()
@@ -70,8 +127,9 @@ internal sealed class SessionHistoryPanel : Border
             return;
         }
 
+        UpdateCountBadge(_localizer);
         _rowsPanel.Children.Clear();
-        if (_entries.Count == 0)
+        if (_orderedIds.Count == 0)
         {
             _rowsPanel.Children.Add(new TextBlock
             {
@@ -81,86 +139,33 @@ internal sealed class SessionHistoryPanel : Border
             return;
         }
 
-        for (var i = 0; i < _entries.Count; i++)
+        foreach (var id in _orderedIds)
         {
-            _rowsPanel.Children.Add(BuildSessionRow(i, _entries[i]));
+            if (_recordsById.TryGetValue(id, out var entry))
+            {
+                var card = new SessionHistoryRowCard(
+                    entry.Record,
+                    entry.Thumbnail,
+                    (_services, _theme, _onReconnect, DeleteBySessionId));
+                _rowsPanel.Children.Add(card);
+            }
         }
     }
 
-    private Border BuildSessionRow(int index, (string PeerName, string PeerId, string Duration) entry)
+    private async Task SweepExpiredSessionsAsync()
     {
-        var rowCard = new Border
-        {
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(14, 10),
-            BorderThickness = new Thickness(1),
-            Background = ThemeBrushMap.Resolve(_theme!, ThemeToken.SurfaceElevated),
-            BorderBrush = ThemeBrushMap.Resolve(_theme!, ThemeToken.Border)
-        };
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 14 };
-        var icon = VectorIconFactory.Create(LucideIconKind.Monitor, 18, ThemeBrushMap.Resolve(_theme!, ThemeToken.Primary));
-        var info = BuildRowText(entry.PeerName, entry.PeerId, entry.Duration);
-        var actions = BuildRowActions(index, entry.PeerId);
-        Grid.SetColumn(icon, 0);
-        Grid.SetColumn(info, 1);
-        Grid.SetColumn(actions, 2);
-        grid.Children.Add(icon);
-        grid.Children.Add(info);
-        grid.Children.Add(actions);
-        rowCard.Child = grid;
-        return rowCard;
+        await _services.RetentionSweeper.SweepExpiredAsync(RetentionPolicy.Default, CancellationToken.None).ConfigureAwait(true);
+        await ReloadFromDatabaseAsync().ConfigureAwait(true);
     }
 
-    private StackPanel BuildRowText(string peerName, string peerId, string duration)
+    private async void DeleteBySessionId(SessionId sessionId)
     {
-        var stack = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        stack.Children.Add(new TextBlock
+        if (_controller.ActiveSession?.Id == sessionId)
         {
-            Text = $"{peerName}  •  {peerId}",
-            FontSize = 14,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = ThemeBrushMap.Resolve(_theme!, ThemeToken.TextPrimary)
-        });
-        stack.Children.Add(new TextBlock
-        {
-            Text = duration,
-            FontSize = 12,
-            Foreground = ThemeBrushMap.Resolve(_theme!, ThemeToken.TextSecondary)
-        });
-        return stack;
-    }
-
-    private StackPanel BuildRowActions(int index, string peerId)
-    {
-        var reconnectBtn = new Button
-        {
-            Content = _localizer![CommonKeys.ActionReconnect],
-            Padding = new Thickness(12, 6),
-            CornerRadius = new CornerRadius(6),
-            Background = ThemeBrushMap.Resolve(_theme!, ThemeToken.Primary),
-            Foreground = ThemeBrushMap.Resolve(_theme!, ThemeToken.OnPrimary)
-        };
-        reconnectBtn.Click += (_, _) => _onReconnect(peerId);
-        var removeBtn = new Button
-        {
-            Content = VectorIconFactory.Create(LucideIconKind.Trash, 14, ThemeBrushMap.Resolve(_theme!, ThemeToken.TextSecondary)),
-            Padding = new Thickness(8, 6),
-            CornerRadius = new CornerRadius(6),
-            Background = ThemeBrushMap.Resolve(_theme!, ThemeToken.Surface)
-        };
-        removeBtn.Click += (_, _) => RemoveAt(index);
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        panel.Children.Add(reconnectBtn);
-        panel.Children.Add(removeBtn);
-        return panel;
-    }
-
-    private void RemoveAt(int index)
-    {
-        if (index >= 0 && index < _entries.Count)
-        {
-            _entries.RemoveAt(index);
-            RebuildRows();
+            await _controller.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
         }
+
+        await _services.SessionCatalog.DeleteAsync(sessionId, CancellationToken.None).ConfigureAwait(true);
+        await ReloadFromDatabaseAsync().ConfigureAwait(true);
     }
 }

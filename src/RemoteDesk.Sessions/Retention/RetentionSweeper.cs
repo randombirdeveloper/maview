@@ -3,7 +3,7 @@ using RemoteDesk.Sessions.Abstractions;
 
 namespace RemoteDesk.Sessions.Retention;
 
-internal sealed class RetentionSweeper(
+public sealed class RetentionSweeper(
     ISessionRepository repository,
     ISessionCatalog catalog,
     TimeProvider timeProvider)

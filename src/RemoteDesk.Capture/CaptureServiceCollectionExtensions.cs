@@ -8,6 +8,7 @@ public static class CaptureServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         services.AddSingleton<FramePool>();
+        services.AddSingleton<IFrameSource, SimulatedDesktopFrameSource>();
         return services;
     }
 }

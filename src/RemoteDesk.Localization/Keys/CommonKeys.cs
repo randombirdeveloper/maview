@@ -7,6 +7,8 @@ public static class CommonKeys
     public static readonly LocaleKey AppTitle = new("common.app.title");
     public static readonly LocaleKey AppSubtitle = new("common.app.subtitle");
     public static readonly LocaleKey StatusOnline = new("common.status.online");
+    public static readonly LocaleKey StatusReady = new("common.status.ready");
+    public static readonly LocaleKey StatusSessionActive = new("common.status.session_active");
     public static readonly LocaleKey NavConnect = new("common.nav.connect");
     public static readonly LocaleKey NavSessions = new("common.nav.sessions");
     public static readonly LocaleKey NavSecurity = new("common.nav.security");
@@ -15,6 +17,7 @@ public static class CommonKeys
     public static readonly LocaleKey HostSubtitle = new("common.host.subtitle");
     public static readonly LocaleKey HostPeerId = new("common.host.peer_id");
     public static readonly LocaleKey HostPairingCode = new("common.host.pairing_code");
+    public static readonly LocaleKey HostCodeExpires = new("common.host.code_expires");
     public static readonly LocaleKey HostRegenerate = new("common.host.regenerate");
     public static readonly LocaleKey HostCopy = new("common.host.copy");
     public static readonly LocaleKey HostCopied = new("common.host.copied");
@@ -26,6 +29,7 @@ public static class CommonKeys
     public static readonly LocaleKey RemotePeerPlaceholder = new("common.remote.peer_placeholder");
     public static readonly LocaleKey RemoteCodeInput = new("common.remote.code_input");
     public static readonly LocaleKey RemoteCodePlaceholder = new("common.remote.code_placeholder");
+    public static readonly LocaleKey RemoteQuickPeers = new("common.remote.quick_peers");
     public static readonly LocaleKey OptionFullControl = new("common.option.full_control");
     public static readonly LocaleKey OptionFileTransfer = new("common.option.file_transfer");
     public static readonly LocaleKey OptionClipboardSync = new("common.option.clipboard_sync");
@@ -45,4 +49,20 @@ public static class CommonKeys
     public static readonly LocaleKey UnitBytes = new("common.unit.bytes");
     public static readonly LocaleKey UnitKilobytes = new("common.unit.kilobytes");
     public static readonly LocaleKey UnitMegabytes = new("common.unit.megabytes");
+    public static readonly LocaleKey LiveStageTitle = new("common.live.title");
+    public static readonly LocaleKey LiveStageIdleTitle = new("common.live.idle_title");
+    public static readonly LocaleKey LiveStageIdleDesc = new("common.live.idle_desc");
+    public static readonly LocaleKey LiveTelemetryFormat = new("common.live.telemetry");
+    public static readonly LocaleKey LiveInputGranted = new("common.live.input_granted");
+    public static readonly LocaleKey LiveInputBlocked = new("common.live.input_blocked");
+    public static readonly LocaleKey LiveToggleControl = new("common.live.toggle_control");
+    public static readonly LocaleKey LiveCaptureSnapshot = new("common.live.capture_snapshot");
+    public static readonly LocaleKey LiveSnapshotSaved = new("common.live.snapshot_saved");
+    public static readonly LocaleKey LiveChatHeader = new("common.live.chat_header");
+    public static readonly LocaleKey LiveChatPlaceholder = new("common.live.chat_placeholder");
+    public static readonly LocaleKey LiveChatSend = new("common.live.chat_send");
+    public static readonly LocaleKey LiveChatPeerReply = new("common.live.chat_peer_reply");
+    public static readonly LocaleKey LiveFileHeader = new("common.live.file_header");
+    public static readonly LocaleKey LiveFileSendSample = new("common.live.file_send_sample");
+    public static readonly LocaleKey LiveFileTransferred = new("common.live.file_transferred");
 }

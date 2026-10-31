@@ -3,12 +3,16 @@ using System.Text;
 
 namespace RemoteDesk.Security.Pairing;
 
-internal sealed class PairingCodeValidator(TimeProvider timeProvider, int maxFailedAttempts = 5)
+public sealed class PairingCodeValidator(TimeProvider timeProvider, int maxFailedAttempts = 5)
 {
     private PairingCode? _activeCode;
     private int _failedAttempts;
 
     public bool IsLockedOut => _failedAttempts >= maxFailedAttempts;
+
+    public PairingCode? ActiveCode => _activeCode;
+
+    public int FailedAttempts => _failedAttempts;
 
     public void Issue(PairingCode code)
     {

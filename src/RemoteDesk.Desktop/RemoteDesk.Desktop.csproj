@@ -16,6 +16,8 @@
     <ProjectReference Include="..\RemoteDesk.Sessions\RemoteDesk.Sessions.csproj" />
     <ProjectReference Include="..\RemoteDesk.Theming\RemoteDesk.Theming.csproj" />
     <ProjectReference Include="..\RemoteDesk.Transport\RemoteDesk.Transport.csproj" />
+    <ProjectReference Include="..\..\extensions\RemoteDesk.Extension.Chat\RemoteDesk.Extension.Chat.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\extensions\RemoteDesk.Extension.FileTransfer\RemoteDesk.Extension.FileTransfer.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
@@ -33,8 +35,12 @@
     <ItemGroup>
       <DesktopBuildOutput Include="$(TargetDir)**\*.*" />
       <LocaleAssets Include="$(MSBuildThisFileDirectory)..\..\locales\**\*.*" />
+      <ChatExtAssets Include="$(MSBuildThisFileDirectory)..\..\extensions\RemoteDesk.Extension.Chat\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
+      <FileExtAssets Include="$(MSBuildThisFileDirectory)..\..\extensions\RemoteDesk.Extension.FileTransfer\bin\$(Configuration)\$(TargetFramework)\**\*.*" />
     </ItemGroup>
     <Copy SourceFiles="@(DesktopBuildOutput)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(LocaleAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\locales\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ChatExtAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\extensions\RemoteDesk.Extension.Chat\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(FileExtAssets)" DestinationFolder="$(MSBuildThisFileDirectory)..\..\build\extensions\RemoteDesk.Extension.FileTransfer\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>

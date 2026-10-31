@@ -3,6 +3,7 @@ using RemoteDesk.Application;
 using RemoteDesk.Security.Audit;
 using RemoteDesk.Security.Consent;
 using RemoteDesk.Security.Indicator;
+using RemoteDesk.Security.Pairing;
 
 namespace RemoteDesk.Security;
 
@@ -18,6 +19,8 @@ public static class SecurityServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(promptCallback);
 
         services.AddSingleton<UnattendedAccessPolicy>();
+        services.AddSingleton<PairingCodeGenerator>();
+        services.AddSingleton<PairingCodeValidator>();
         services.AddSingleton<IConsentGate>(sp => new InteractiveConsentGate(
             promptCallback,
             sp.GetRequiredService<UnattendedAccessPolicy>(),

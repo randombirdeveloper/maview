@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace RemoteDesk.Security.Pairing;
 
-internal sealed class PairingCodeGenerator(TimeProvider timeProvider)
+public sealed class PairingCodeGenerator(TimeProvider timeProvider)
 {
     private static readonly TimeSpan DefaultTtl = TimeSpan.FromMinutes(5);
 

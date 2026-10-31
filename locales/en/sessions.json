@@ -4,5 +4,9 @@
   "sessions.item.incoming": "Incoming from {peer}",
   "sessions.item.outgoing": "Outgoing to {peer}",
   "sessions.item.duration": "{minutes} min",
-  "sessions.count": "{count, plural, =0 {No sessions} one {# session} other {# sessions}}"
+  "sessions.count": "{count, plural, =0 {No sessions} one {# session} other {# sessions}}",
+  "sessions.list.search_placeholder": "Filter sessions by peer name or ID...",
+  "sessions.action.sweep_expired": "Clean Expired",
+  "sessions.badge.verified": "SHA-256 Verified",
+  "sessions.badge.active": "Active Now"
 }

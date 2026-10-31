@@ -23,19 +23,24 @@ internal sealed class SidebarItemButton : Border
     private readonly TextBlock _title = new()
     {
         FontSize = 14,
-        FontWeight = FontWeight.Medium,
+        FontWeight = FontWeight.SemiBold,
         VerticalAlignment = VerticalAlignment.Center
     };
+
+    private ThemeDefinition? _currentTheme;
+    private bool _isHovered;
 
     public SidebarItemButton(LucideIconKind iconKind, Action onSelected)
     {
         ArgumentNullException.ThrowIfNull(onSelected);
         _icon = VectorIconFactory.Create(iconKind, 18, Brushes.White);
-        CornerRadius = new CornerRadius(8);
-        Padding = new Thickness(12, 10);
+        CornerRadius = new CornerRadius(10);
+        Padding = new Thickness(12, 11);
         Cursor = new Cursor(StandardCursorType.Hand);
         Child = BuildRow();
         PointerPressed += (_, _) => onSelected();
+        PointerEntered += OnPointerEntered;
+        PointerExited += OnPointerExited;
     }
 
     public bool IsActive { get; set; }
@@ -45,17 +50,28 @@ internal sealed class SidebarItemButton : Border
     public void ApplyTheme(ThemeDefinition theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        Background = IsActive
-            ? ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle)
-            : Brushes.Transparent;
+        _currentTheme = theme;
+        Background = ResolveBackground(theme);
         _activeBar.Background = IsActive
             ? ThemeBrushMap.Resolve(theme, ThemeToken.Primary)
             : Brushes.Transparent;
-        var fgToken = IsActive ? ThemeToken.Primary : ThemeToken.TextSecondary;
+        var fgToken = IsActive ? ThemeToken.Primary : (_isHovered ? ThemeToken.TextPrimary : ThemeToken.TextSecondary);
         _icon.Foreground = ThemeBrushMap.Resolve(theme, fgToken);
         _title.Foreground = ThemeBrushMap.Resolve(
             theme,
-            IsActive ? ThemeToken.TextPrimary : ThemeToken.TextSecondary);
+            IsActive || _isHovered ? ThemeToken.TextPrimary : ThemeToken.TextSecondary);
+    }
+
+    private IBrush ResolveBackground(ThemeDefinition theme)
+    {
+        if (IsActive)
+        {
+            return ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
+        }
+
+        return _isHovered
+            ? ThemeBrushMap.Resolve(theme, ThemeToken.SurfaceElevated)
+            : Brushes.Transparent;
     }
 
     private StackPanel BuildRow()
@@ -70,5 +86,23 @@ internal sealed class SidebarItemButton : Border
         row.Children.Add(_icon);
         row.Children.Add(_title);
         return row;
+    }
+
+    private void OnPointerEntered(object? sender, PointerEventArgs e)
+    {
+        _isHovered = true;
+        if (_currentTheme is not null)
+        {
+            ApplyTheme(_currentTheme);
+        }
+    }
+
+    private void OnPointerExited(object? sender, PointerEventArgs e)
+    {
+        _isHovered = false;
+        if (_currentTheme is not null)
+        {
+            ApplyTheme(_currentTheme);
+        }
     }
 }

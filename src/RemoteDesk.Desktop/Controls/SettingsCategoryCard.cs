@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RemoteDesk.Desktop.Icons;
+using RemoteDesk.Desktop.Infrastructure;
 using RemoteDesk.Domain;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Theming.Composition;
@@ -16,9 +17,9 @@ internal sealed class SettingsCategoryCard : Border
     private readonly IReadOnlyList<(LocaleKey Key, StyledCheckBox Control)> _toggles;
     private readonly Border _iconBadge = new()
     {
-        Width = 34,
-        Height = 34,
-        CornerRadius = new CornerRadius(8),
+        Width = 36,
+        Height = 36,
+        CornerRadius = new CornerRadius(10),
         VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -33,15 +34,17 @@ internal sealed class SettingsCategoryCard : Border
     public SettingsCategoryCard(
         LucideIconKind iconKind,
         LocaleKey titleKey,
-        IReadOnlyList<(LocaleKey Key, bool InitialChecked)> definitions)
+        IReadOnlyList<(LocaleKey Key, bool InitialChecked)> definitions,
+        UserPreferencesStore preferences)
     {
         ArgumentNullException.ThrowIfNull(definitions);
+        ArgumentNullException.ThrowIfNull(preferences);
         _titleKey = titleKey;
         _sectionIcon = VectorIconFactory.Create(iconKind, 17, Brushes.White);
         _iconBadge.Child = _sectionIcon;
-        _toggles = CreateToggles(definitions);
-        CornerRadius = new CornerRadius(12);
-        Padding = new Thickness(18);
+        _toggles = CreateToggles(definitions, preferences);
+        CornerRadius = new CornerRadius(14);
+        Padding = new Thickness(20);
         BorderThickness = new Thickness(1);
         Child = BuildCardStack();
     }
@@ -71,12 +74,16 @@ internal sealed class SettingsCategoryCard : Border
     }
 
     private static List<(LocaleKey Key, StyledCheckBox Control)> CreateToggles(
-        IReadOnlyList<(LocaleKey Key, bool InitialChecked)> definitions)
+        IReadOnlyList<(LocaleKey Key, bool InitialChecked)> definitions,
+        UserPreferencesStore preferences)
     {
         var list = new List<(LocaleKey Key, StyledCheckBox Control)>(definitions.Count);
         foreach (var (key, initial) in definitions)
         {
-            list.Add((key, new StyledCheckBox(initial)));
+            var current = preferences.GetFlag(key, initial);
+            var targetKey = key;
+            var box = new StyledCheckBox(current, val => preferences.SetFlag(targetKey, val));
+            list.Add((key, box));
         }
 
         return list;
