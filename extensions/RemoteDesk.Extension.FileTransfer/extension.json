@@ -1,0 +1,9 @@
+{
+  "id": "remotedesk.filetransfer",
+  "version": "1.0.0",
+  "minHostVersion": "1.0.0",
+  "entryAssembly": "RemoteDesk.Extension.FileTransfer.dll",
+  "entryType": "RemoteDesk.Extension.FileTransfer.FileTransferExtension",
+  "permissions": ["session.channel", "fs.read", "fs.write"],
+  "dependencies": []
+}

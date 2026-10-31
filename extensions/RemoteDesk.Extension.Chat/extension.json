@@ -1,0 +1,9 @@
+{
+  "id": "remotedesk.chat",
+  "version": "1.0.0",
+  "minHostVersion": "1.0.0",
+  "entryAssembly": "RemoteDesk.Extension.Chat.dll",
+  "entryType": "RemoteDesk.Extension.Chat.ChatExtension",
+  "permissions": ["session.channel", "ui.session-panel"],
+  "dependencies": []
+}

@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Not started (Go, when needed) |
 | Last updated | 2026-10-31 |
-| Last commit | bc80b93 |
+| Last commit | 712bdcb |
 
 ## 2. Module Map
 
@@ -40,8 +40,8 @@ Use this map to open only the files you need.
 | RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore | scaffolded |
 | RemoteDesk.Localization | i18n engine | ILocalizer, ILocaleCatalog, ILocalizationService, ICultureFormatter | implemented |
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
-| RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionManifest | scaffolded |
-| RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost | scaffolded |
+| RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
+| RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
 | RemoteDesk.Desktop | Views, view models, composition root | App | scaffolded |
 | backend | Signaling and relay in Go | none | not started |
 
@@ -61,12 +61,12 @@ Use this map to open only the files you need.
 - Central packages pinned in `Directory.Packages.props`: Roslynator.Analyzers 4.13.1, Meziantou.Analyzer 2.0.189, IDisposableAnalyzers 4.0.8, Microsoft.Data.Sqlite 10.0.14, Microsoft.Extensions.DependencyInjection 10.0.14, Avalonia 11.2.3, xunit.v3 1.1.0, Shouldly 4.3.0, NSubstitute 5.3.0, NetArchTest.Rules 1.3.2.
 - `GenerateDocumentationFile` is enabled in `Directory.Build.props` so `IDE0005` executes during `dotnet build`.
 - Change notifications in `ILocalizationService` and `IThemeService` use `IDisposable Subscribe(...)` tokens for deterministic cleanup with `SubscriptionBag`.
+- `ContributionRegistry` stores value snapshots keyed by `ExtensionId` so host registries never retain references to types inside collectible `AssemblyLoadContext` instances.
 
 ## 5. Open Tasks
 
 | ID | Priority | Task | Owner |
 |---|---|---|---|
-| T-005 | Medium | Implement Extensions.Host with collectible contexts | unassigned |
 | T-006 | Medium | Implement Sessions catalog and thumbnail store | unassigned |
 | T-007 | Medium | Implement consent gate and audit log | unassigned |
 
@@ -82,7 +82,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-10-31 | pending | theme | Implement theming engine with 4 schemes, 5 palettes, and WCAG contrast validation | RemoteDesk.Theming, RemoteDesk.Theming.Tests |
+| 2026-10-31 | pending | feat | Implement collectible extension host, first-party extensions, and unload leak tests | RemoteDesk.Extensions.Abstractions, RemoteDesk.Extensions.Host, extensions/, RemoteDesk.Extensions.Tests, RemoteDesk.Leak.Tests |
+| 2026-10-31 | 712bdcb | theme | Implement theming engine with 4 schemes, 5 palettes, and WCAG contrast validation | RemoteDesk.Theming, RemoteDesk.Theming.Tests |
 | 2026-10-31 | bc80b93 | feat | Implement Localization module with en and tr catalogs and parity tests | RemoteDesk.Localization, locales/, RemoteDesk.Localization.Tests |
 | 2026-10-31 | c3c78ac | feat | Implement core domain entities, value objects, and disposable bases | RemoteDesk.Domain, RemoteDesk.Infrastructure, RemoteDesk.Domain.Tests, RemoteDesk.Leak.Tests |
 | 2026-10-31 | 9855315 | chore | Create solution, build props, analyzers, architecture tests, and pre-commit hook | RemoteDesk.sln, Directory.Build.props, Directory.Packages.props, .editorconfig, src/, tests/ |
