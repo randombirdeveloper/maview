@@ -44,10 +44,10 @@ internal sealed class Win32DesktopInputDispatcher
         _isCtrlDown = false;
     }
 
-    public void SelectActiveControl(IntPtr rootHwnd, IntPtr controlHwnd)
+    public void SelectActiveControl(IntPtr rootHwnd, IntPtr controlHwnd, bool forceActivate = false)
     {
         _activeControl = controlHwnd;
-        if (controlHwnd != IntPtr.Zero && _focusedControl != controlHwnd)
+        if (controlHwnd != IntPtr.Zero && (forceActivate || _focusedControl != controlHwnd))
         {
             Win32InputNative.ActivateTargetControl(rootHwnd, controlHwnd);
             _focusedControl = controlHwnd;
@@ -123,7 +123,7 @@ internal sealed class Win32DesktopInputDispatcher
                 break;
             case InputActionKind.RightButtonDown:
                 Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _primaryExcludedHwnd);
-                SelectActiveControl(rootHwnd, target);
+                SelectActiveControl(rootHwnd, target, forceActivate: true);
                 Win32InputNative.PostClientMouseMessage(target, screenPt, (Win32InputNative.WmRButtonDown, Win32InputNative.MkRButton));
                 break;
             case InputActionKind.RightButtonUp:
@@ -155,6 +155,7 @@ internal sealed class Win32DesktopInputDispatcher
         var isKeyDown = inputEvent.ActionKind == InputActionKind.KeyDown;
         if (inputEvent.KeyCode == 0x10) { _isShiftDown = isKeyDown; }
         if (inputEvent.KeyCode == 0x11) { _isCtrlDown = isKeyDown; }
+        if (inputEvent.KeyCode == 0x12 || inputEvent.CharacterCode > 0) { _isCtrlDown = false; }
         if (_activeControl == IntPtr.Zero && resolved.Target != IntPtr.Zero)
         {
             SelectActiveControl(resolved.Root, resolved.Target);
@@ -166,29 +167,24 @@ internal sealed class Win32DesktopInputDispatcher
 
     private void HandleLeftDown((int X, int Y) screenPt)
     {
+        (_dragWindow, _activeNonClientHit) = (IntPtr.Zero, 0);
         var rootHwnd = Win32InputNative.FindTopWindowBehind(_primaryExcludedHwnd, screenPt);
         Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _primaryExcludedHwnd);
         var hitCode = Win32InputNative.HitTestWindow(rootHwnd, screenPt);
-        if (Win32InputNative.TryDispatchWindowCommand(rootHwnd, hitCode))
-        {
-            _dragWindow = IntPtr.Zero;
-            return;
-        }
-
-        if (hitCode == Win32InputNative.HtCaption &&
-            Win32InputNative.TryGetWindowOrigin(rootHwnd, out var origin))
-        {
-            _dragWindow = rootHwnd;
-            _dragStartScreen = screenPt;
-            _dragWindowOrigin = origin;
-            return;
-        }
-
-        _dragWindow = IntPtr.Zero;
-        SelectActiveControl(rootHwnd, Win32InputNative.ResolveChildControl(rootHwnd, screenPt));
+        if (Win32InputNative.TryDispatchWindowCommand(rootHwnd, hitCode) || TryBeginCaptionDrag(rootHwnd, hitCode, screenPt)) { return; }
+        SelectActiveControl(rootHwnd, Win32InputNative.ResolveChildControl(rootHwnd, screenPt), forceActivate: true);
         if (TryDispatchNonClientLeftDown(rootHwnd, hitCode, screenPt)) { return; }
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmMouseMove, IntPtr.Zero));
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmLButtonDown, Win32InputNative.MkLButton));
+    }
+
+    private bool TryBeginCaptionDrag(IntPtr rootHwnd, int hitCode, (int X, int Y) screenPt)
+    {
+        if (hitCode != Win32InputNative.HtCaption) { return false; }
+        Win32InputNative.ActivateTargetControl(rootHwnd, rootHwnd);
+        _dragWindow = Win32InputNative.TryGetWindowOrigin(rootHwnd, out var origin) ? rootHwnd : IntPtr.Zero;
+        (_dragStartScreen, _dragWindowOrigin) = (screenPt, origin);
+        return true;
     }
 
     private bool TryDispatchNonClientLeftDown(IntPtr rootHwnd, int rootHit, (int X, int Y) screenPt)

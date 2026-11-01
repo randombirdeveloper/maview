@@ -33,7 +33,8 @@ internal static class AvaloniaKeyMapper
 
     public static bool ShouldDeferToTextInput(Key key, KeyModifiers modifiers, string? keySymbol = null)
     {
-        if (IsCtrlShortcut(modifiers) ||
+        if (key == Key.Space ||
+            IsCtrlShortcut(modifiers) ||
             (modifiers.HasFlag(KeyModifiers.Alt) && !modifiers.HasFlag(KeyModifiers.Control)) ||
             modifiers.HasFlag(KeyModifiers.Meta))
         {
@@ -41,7 +42,7 @@ internal static class AvaloniaKeyMapper
         }
 
         if (!string.IsNullOrEmpty(keySymbol) && keySymbol.Length == 1 &&
-            keySymbol[0] >= 0x20 && keySymbol[0] != 0x7F)
+            keySymbol[0] > 0x20 && keySymbol[0] != 0x7F)
         {
             return true;
         }
@@ -54,7 +55,6 @@ internal static class AvaloniaKeyMapper
         (>= Key.D0 and <= Key.D9) or
         (>= Key.NumPad0 and <= Key.NumPad9) or
         Key.Multiply or Key.Add or Key.Subtract or Key.Decimal or Key.Divide or
-        Key.Space or
         Key.OemSemicolon or Key.OemPlus or Key.OemComma or Key.OemMinus or
         Key.OemPeriod or Key.OemQuestion or Key.OemTilde or Key.OemOpenBrackets or
         Key.OemPipe or Key.OemCloseBrackets or Key.OemQuotes or Key.Oem8 or Key.OemBackslash;
@@ -93,23 +93,17 @@ internal static class AvaloniaKeyMapper
             return '0' + (key - Key.NumPad0);
         }
 
-        return key == Key.Space ? ' ' : MapOemCharacter(key, shifted);
+        return key == Key.Space ? ' ' : MapNumPadOperatorCharacter(key);
     }
 
-    private static int MapOemCharacter(Key key, bool shifted) =>
+    private static int MapNumPadOperatorCharacter(Key key) =>
         key switch
         {
-            Key.OemSemicolon => shifted ? ':' : ';',
-            Key.OemPlus => shifted ? '+' : '=',
-            Key.OemComma => shifted ? '<' : ',',
-            Key.OemMinus => shifted ? '_' : '-',
-            Key.OemPeriod => shifted ? '>' : '.',
-            Key.OemQuestion => shifted ? '?' : '/',
-            Key.OemTilde => shifted ? '~' : '`',
-            Key.OemOpenBrackets => shifted ? '{' : '[',
-            Key.OemPipe => shifted ? '|' : '\\',
-            Key.OemCloseBrackets => shifted ? '}' : ']',
-            Key.OemQuotes => shifted ? '"' : '\'',
+            Key.Multiply => '*',
+            Key.Add => '+',
+            Key.Subtract => '-',
+            Key.Decimal => '.',
+            Key.Divide => '/',
             _ => 0
         };
 

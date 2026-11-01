@@ -196,7 +196,7 @@ internal static class Win32InputNative
         if (targetHwnd == IntPtr.Zero) { return; }
         var isDown = inputEvent.ActionKind == InputActionKind.KeyDown;
         if (modifiers.Ctrl && inputEvent.CharacterCode <= 0) { DispatchCtrlCombination(targetHwnd, inputEvent.KeyCode, isDown); return; }
-        if (inputEvent.CharacterCode <= 0 && inputEvent.KeyCode is 0x08 or 0x09 or 0x0D) { DispatchControlKeyAndChar(targetHwnd, inputEvent.KeyCode, isDown); return; }
+        if (inputEvent.CharacterCode <= 0 && inputEvent.KeyCode is 0x08 or 0x09 or 0x0D or 0x20) { DispatchControlKeyAndChar(targetHwnd, inputEvent.KeyCode, isDown); return; }
         var charCode = Win32KeyboardMapper.ResolveEventCharCode(inputEvent, modifiers.Shift);
         if (charCode > 0) { if (isDown) { _ = PostMessageW(targetHwnd, WmChar, new IntPtr(charCode), new IntPtr(1)); } return; }
         if (inputEvent.KeyCode > 0) { _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(inputEvent.KeyCode), Win32KeyboardMapper.BuildKeyMessageLParam(inputEvent.KeyCode, isDown)); }
@@ -204,7 +204,7 @@ internal static class Win32InputNative
 
     private static void DispatchControlKeyAndChar(IntPtr targetHwnd, int keyCode, bool isDown)
     {
-        _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(keyCode), Win32KeyboardMapper.BuildKeyMessageLParam(keyCode, isDown: false));
+        _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(keyCode), Win32KeyboardMapper.BuildKeyMessageLParam(keyCode, isDown, suppressCharTranslation: true));
         if (isDown) { _ = PostMessageW(targetHwnd, WmChar, new IntPtr(keyCode), new IntPtr(1)); }
     }
 

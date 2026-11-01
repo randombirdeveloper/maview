@@ -44,25 +44,36 @@ public sealed class SessionControlAndInputDispatchTests
         AvaloniaKeyMapper.ResolveCharacterCode(Key.A, KeyModifiers.None).ShouldBe('a');
         AvaloniaKeyMapper.ResolveCharacterCode(Key.A, KeyModifiers.Shift).ShouldBe('A');
         AvaloniaKeyMapper.ResolveCharacterCode(Key.D1, KeyModifiers.Shift).ShouldBe('!');
-        AvaloniaKeyMapper.ResolveCharacterCode(Key.OemSemicolon, KeyModifiers.Shift).ShouldBe(':');
+        AvaloniaKeyMapper.ResolveCharacterCode(Key.Multiply, KeyModifiers.None).ShouldBe('*');
+        AvaloniaKeyMapper.ResolveCharacterCode(Key.OemSemicolon, KeyModifiers.Shift).ShouldBe(0);
+        AvaloniaKeyMapper.ResolveCharacterCode(Key.OemOpenBrackets, KeyModifiers.None).ShouldBe(0);
         AvaloniaKeyMapper.ResolveCharacterCode(Key.OemQuotes, KeyModifiers.None, "i").ShouldBe('i');
         AvaloniaKeyMapper.ResolveCharacterCode(Key.OemQuotes, KeyModifiers.Shift, "İ").ShouldBe('İ');
         AvaloniaKeyMapper.ResolveCharacterCode(Key.OemOpenBrackets, KeyModifiers.None, "ğ").ShouldBe('ğ');
         AvaloniaKeyMapper.ResolveCharacterCode(Key.OemSemicolon, KeyModifiers.None, "ş").ShouldBe('ş');
         AvaloniaKeyMapper.ResolveCharacterCode(Key.C, KeyModifiers.Control, "c").ShouldBe(0);
         AvaloniaKeyMapper.ResolveCharacterCode(Key.Q, KeyModifiers.Control | KeyModifiers.Alt, "@").ShouldBe('@');
+        VerifyKeyDeferralAndLParamFlags();
+    }
+
+    private static void VerifyKeyDeferralAndLParamFlags()
+    {
         AvaloniaKeyMapper.ToVirtualKey(Key.OemBackslash).ShouldBe(0xE2);
         AvaloniaKeyMapper.ShouldDeferToTextInput(Key.OemOpenBrackets, KeyModifiers.None).ShouldBeTrue();
         AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Q, KeyModifiers.Control | KeyModifiers.Alt, "@").ShouldBeTrue();
+        AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Space, KeyModifiers.None, " ").ShouldBeFalse();
         AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Return, KeyModifiers.None).ShouldBeFalse();
         AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Tab, KeyModifiers.None).ShouldBeFalse();
         AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Back, KeyModifiers.None).ShouldBeFalse();
         AvaloniaKeyMapper.ShouldDeferToTextInput(Key.C, KeyModifiers.Control, "c").ShouldBeFalse();
+        var enterLParam = (int)Win32KeyboardMapper.BuildKeyMessageLParam(0x0D, isDown: true, suppressCharTranslation: true).ToInt64();
+        (enterLParam & 0x40000000).ShouldBe(0);
+        (enterLParam & unchecked((int)0x80000000)).ShouldNotBe(0);
         ActiveSessionWidgetWindow.CalculateBottomRightPosition((-1920, 0, 1920, 1040), (352, 142), 18).ShouldBe((-370, 880));
     }
 
     [Fact]
-    public void DispatchKeyboardEvent_RealWin32EditControl_TypesShiftedTurkishBackspaceEnterTabAndAltGrWithoutDuplication()
+    public void DispatchKeyboardEvent_RealWin32EditControl_TypesShiftedTurkishBackspaceSpaceEnterTabAndAltGrWithoutDuplication()
     {
         if (!OperatingSystem.IsWindows()) { return; }
         var (parentHwnd, editHwnd) = CreateHiddenEditHost();
@@ -73,9 +84,10 @@ public sealed class SessionControlAndInputDispatchTests
             var queuedKeyDowns = PumpAndCountKeyDowns();
             var text = ReadEditControlText(editHwnd);
 
+            queuedKeyDowns.ShouldContain(0x20);
             queuedKeyDowns.ShouldContain(0x09);
             queuedKeyDowns.ShouldContain(0x0D);
-            text.ShouldBe("Meİğüşöç!\t@\r\nOk");
+            text.ShouldBe("Meİğüşöç! \t@\r\nOk");
         }
         finally
         {
@@ -106,8 +118,11 @@ public sealed class SessionControlAndInputDispatchTests
         var (parentHwnd, editHwnd) = CreateHiddenEditHost();
         try
         {
+            var dispatcher = new Win32DesktopInputDispatcher();
             Win32InputNative.HasDoubleClickClassStyle(editHwnd).ShouldBeTrue();
-            Win32InputNative.ActivateTargetControl(parentHwnd, editHwnd);
+            dispatcher.SelectActiveControl(parentHwnd, editHwnd, forceActivate: true);
+            _ = DrainPostedMessages();
+            dispatcher.SelectActiveControl(parentHwnd, editHwnd, forceActivate: true);
             Win32InputNative.PostNonClientMouseMessage(editHwnd, (120, 80), (Win32InputNative.WmNcLButtonDown, Win32InputNative.HtVScroll));
             Win32InputNative.PostNonClientMouseMessage(editHwnd, (120, 80), (Win32InputNative.WmNcLButtonUp, Win32InputNative.HtVScroll));
             Win32InputNative.PostClientDoubleClick(editHwnd, (20, 20));
@@ -127,30 +142,38 @@ public sealed class SessionControlAndInputDispatchTests
 
     private static void SendTypingSequence(IntPtr editHwnd)
     {
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x4D) { ActionKind = InputActionKind.KeyDown }, (true, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x45) { ActionKind = InputActionKind.KeyDown }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x58) { ActionKind = InputActionKind.KeyDown }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x08) { ActionKind = InputActionKind.KeyDown }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x08) { ActionKind = InputActionKind.KeyUp }, (false, false));
+        var dispatcher = new Win32DesktopInputDispatcher();
+        dispatcher.AttachExcludedWindow(new IntPtr(1001));
+        dispatcher.SelectActiveControl(IntPtr.Zero, editHwnd);
+        _ = DrainPostedMessages();
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x4D) { ActionKind = InputActionKind.KeyDown, IsShiftDown = true });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x45) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x58) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x08) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x08) { ActionKind = InputActionKind.KeyUp });
         foreach (var ch in "İğüşöç")
         {
-            Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0) { ActionKind = InputActionKind.KeyDown, CharacterCode = ch }, (false, false));
+            dispatcher.DispatchIfActive(new InputEvent(0, 0, 0) { ActionKind = InputActionKind.KeyDown, CharacterCode = ch });
         }
 
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x31) { ActionKind = InputActionKind.KeyDown }, (true, false));
-        AppendTabAltGrEnterAndSuffix(editHwnd);
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x31) { ActionKind = InputActionKind.KeyDown, IsShiftDown = true });
+        AppendSpaceTabAltGrEnterAndSuffix(dispatcher);
     }
 
-    private static void AppendTabAltGrEnterAndSuffix(IntPtr editHwnd)
+    private static void AppendSpaceTabAltGrEnterAndSuffix(Win32DesktopInputDispatcher dispatcher)
     {
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x09) { ActionKind = InputActionKind.KeyDown }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x09) { ActionKind = InputActionKind.KeyUp }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0) { ActionKind = InputActionKind.KeyDown, CharacterCode = '@' }, (false, true));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x0D) { ActionKind = InputActionKind.KeyDown }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x0D) { ActionKind = InputActionKind.KeyUp }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x4F) { ActionKind = InputActionKind.KeyDown }, (true, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x4B) { ActionKind = InputActionKind.KeyDown }, (false, false));
-        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x43) { ActionKind = InputActionKind.KeyDown }, (false, true));
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x20) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x20) { ActionKind = InputActionKind.KeyUp });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x09) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x09) { ActionKind = InputActionKind.KeyUp });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x11) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x12) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0) { ActionKind = InputActionKind.KeyDown, CharacterCode = '@' });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x0D) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x0D) { ActionKind = InputActionKind.KeyUp });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x4F) { ActionKind = InputActionKind.KeyDown, IsShiftDown = true });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x4B) { ActionKind = InputActionKind.KeyDown });
+        dispatcher.DispatchIfActive(new InputEvent(0, 0, 0x43) { ActionKind = InputActionKind.KeyDown, IsControlDown = true });
     }
 
     private static (IntPtr Parent, IntPtr Edit) CreateHiddenEditHost()

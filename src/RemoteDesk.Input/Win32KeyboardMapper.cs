@@ -48,13 +48,15 @@ internal static class Win32KeyboardMapper
             ? inputEvent.CharacterCode
             : (TryMapVirtualKeyToChar(inputEvent.KeyCode, shiftPressed, out var mapped) ? mapped : 0);
 
-    public static IntPtr BuildKeyMessageLParam(int vkCode, bool isDown)
+    public static IntPtr BuildKeyMessageLParam(int vkCode, bool isDown, bool suppressCharTranslation = false)
     {
         var scanCode = OperatingSystem.IsWindows() && vkCode > 0
             ? (int)(MapVirtualKeyW((uint)vkCode, 0) & 0xFF)
             : 0;
         var extFlag = vkCode is (>= 0x21 and <= 0x28) or 0x2D or 0x2E ? (1 << 24) : 0;
-        var upFlags = isDown ? 0 : unchecked((int)0xC0000000);
+        var upFlags = !isDown
+            ? unchecked((int)0xC0000000)
+            : (suppressCharTranslation ? unchecked((int)0x80000000) : 0);
         return new IntPtr(1 | (scanCode << 16) | extFlag | upFlags);
     }
 
