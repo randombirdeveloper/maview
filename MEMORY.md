@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 1d9a254 |
+| Last commit | 55ba886 |
 
 ## 2. Module Map
 
@@ -34,7 +34,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Application | Use cases, ports | SessionHandlerBase, IStartSessionHandler, ISessionRepository, ConsentDeniedException, InvalidPairingCodeException, SelfConnectionException | implemented |
 | RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | implemented |
 | RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, DesktopScreenFrameSource, SimulatedDesktopFrameSource, FramePool, FrameLease | implemented |
-| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent, InputActionKind, Win32DesktopInputDispatcher, Win32KeyboardMapper | implemented |
+| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent, InputActionKind, Win32DesktopInputDispatcher, Win32KeyboardMapper, SendInputNative, SendInputHardwareDispatcher, InputEventCodec | implemented |
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel, ISignalingClient, TcpPeerTransportNode, PacketFrameCodec, SessionTelemetryTracker | implemented |
 | RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog, ISessionIndicator, UnattendedAccessPolicy, PairingCode, PairingCodeGenerator, PairingCodeValidator, PairingCodeParser, SessionPairingGuard | implemented |
 | RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore, BoundedThumbnailCache, SessionTitleFormatter, RetentionSweeper | implemented |
@@ -42,7 +42,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
-| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, ActiveSessionBanner, ActiveSessionWidgetWindow, LiveFrameCanvasRenderer, AvaloniaKeyMapper, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, SecurityWorkspacePanel, UserPreferencesStore | implemented |
+| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, ActiveSessionBanner, ActiveSessionWidgetWindow, LiveFrameCanvasRenderer, AvaloniaKeyMapper, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, LiveSessionFloatingBar, LiveStagePointerCoordinator, SecurityWorkspacePanel, UserPreferencesStore | implemented |
 | backend | Signaling and relay in Go | Server, PeerRegistry, PairingStore, Hub, CiphertextRelay | implemented |
 
 ## 3. Architecture Decisions
@@ -56,6 +56,7 @@ Use this map to open only the files you need.
 | ADR-005 | 2026-10-31 | Theme = background scheme + primary palette | Independent choice of mode and accent color |
 | ADR-006 | 2026-10-31 | Sessions keyed by SessionId (GUID v7), thumbnails stored under that id | Prevents mixing sessions and images |
 | ADR-007 | 2026-10-31 | Go 1.25 signaling and ciphertext relay with direct P2P ECDH fallback | Supports both local peer-to-peer and remote NAT traversal |
+| ADR-008 | 2026-11-01 | Win32 SendInput hardware injection, transport input packet loop, and full-screen stage | Replaces synthetic message posting with OS hardware input simulation, connects transport input transmission, and adds borderless full-screen with floating toolbar |
 
 ## 4. Conventions Learned
 
@@ -84,6 +85,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
+| 2026-11-01 | 55ba886 | feat | Add Win32 SendInput hardware injection, transport input packet loop, full-screen stage toggle, and floating control bar | RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
 | 2026-11-01 | 1d9a254 | feat | Add accessible automation names for icon buttons and navigation elements | RemoteDesk.Desktop |
 | 2026-11-01 | 61ce793 | fix | Harden SQLite repository with WAL mode, busy timeout, reverse-chronological order, and coalesce upsert | RemoteDesk.Infrastructure |
 | 2026-11-01 | 6bf68b1 | feat | Add WebSocket signaling client with TLS 1.3 support, envelope DTO, and tests | RemoteDesk.Transport, RemoteDesk.Leak.Tests |

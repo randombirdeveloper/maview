@@ -79,4 +79,6 @@ public static class CommonKeys
     public static readonly LocaleKey LivePointerClick = new("common.live.pointer_click");
     public static readonly LocaleKey LiveToggleDrawer = new("common.live.toggle_drawer");
     public static readonly LocaleKey LiveOpenStage = new("common.live.open_stage");
+    public static readonly LocaleKey LiveFullScreen = new("common.live.fullscreen");
+    public static readonly LocaleKey LiveExitFullScreen = new("common.live.exit_fullscreen");
 }

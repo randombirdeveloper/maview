@@ -113,7 +113,16 @@ internal sealed class ActiveSessionController
 
     private bool TryInjectEvent(InputEvent inputEvent)
     {
-        if (ActiveSession is null || !_services.InputInjector.TryInject(ActiveSession.Id, inputEvent)) { return false; }
+        if (ActiveSession is null || !_services.InputInjector.TryInject(ActiveSession.Id, inputEvent))
+        {
+            return false;
+        }
+
+        if (_transport.HasActiveChannel)
+        {
+            _ = _transport.SendInputEventAsync(inputEvent, CancellationToken.None);
+        }
+
         LastCursorPosition = (inputEvent.X, inputEvent.Y);
         _services.TelemetryTracker.RecordPayload(16);
         return true;

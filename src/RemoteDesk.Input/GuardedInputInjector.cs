@@ -6,11 +6,15 @@ namespace RemoteDesk.Input;
 internal sealed class GuardedInputInjector(IConsentGate consentGate) : IInputInjector
 {
     private readonly Win32DesktopInputDispatcher _dispatcher = new();
+    private readonly SendInputHardwareDispatcher _hardware = new();
 
     public bool IsWindowDragActive => _dispatcher.IsWindowDragActive;
 
-    public void AttachExcludedWindow(IntPtr windowHandle) =>
+    public void AttachExcludedWindow(IntPtr windowHandle)
+    {
         _dispatcher.AttachExcludedWindow(windowHandle);
+        _hardware.AttachExcludedWindow(windowHandle);
+    }
 
     public bool TryInject(SessionId sessionId, InputEvent inputEvent)
     {
@@ -22,6 +26,7 @@ internal sealed class GuardedInputInjector(IConsentGate consentGate) : IInputInj
         }
 
         _dispatcher.DispatchIfActive(inputEvent);
+        _hardware.DispatchIfActive(inputEvent);
         return true;
     }
 }

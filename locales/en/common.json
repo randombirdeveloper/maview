@@ -73,5 +73,7 @@
   "common.live.pointer_drag": "Dragging ({x}, {y}) • Instant Direct Control",
   "common.live.pointer_click": "Click injected ({x}, {y}) • Instant Direct Control",
   "common.live.toggle_drawer": "Chat & Files",
-  "common.live.open_stage": "Session Control"
+  "common.live.open_stage": "Session Control",
+  "common.live.fullscreen": "Full Screen (F11)",
+  "common.live.exit_fullscreen": "Exit Full Screen (F11)"
 }

@@ -1,5 +1,6 @@
 using System.Text;
 using RemoteDesk.Domain;
+using RemoteDesk.Input;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Security.Audit;
 using RemoteDesk.Transport;
@@ -13,6 +14,8 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
     private ISecureChannel? _viewerChannel;
     private ISecureChannel? _hostChannel;
     private int _packetSequence;
+
+    public bool HasActiveChannel => _viewerChannel is not null && _hostChannel is not null;
 
     public async Task EstablishEncryptedLinkAsync(PeerId targetPeerId, CancellationToken cancellationToken)
     {
@@ -61,6 +64,26 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
         await AuditTransferIfNeededAsync(activeSession, message, cancellationToken).ConfigureAwait(true);
         var decoded = PacketFrameCodec.Decode(echoedFrame);
         return Encoding.UTF8.GetString(decoded.Payload.Span);
+    }
+
+    public async Task SendInputEventAsync(
+        InputEvent inputEvent,
+        CancellationToken cancellationToken)
+    {
+        if (_viewerChannel is null || _hostChannel is null) { return; }
+        var encoded = InputEventCodec.Encode(inputEvent);
+        var seq = Interlocked.Increment(ref _packetSequence);
+        var frame = PacketFrameCodec.Encode(new TransportPacket(TransportPacketKind.InputEvent, seq, encoded));
+        await _viewerChannel.SendAsync(frame, cancellationToken).ConfigureAwait(true);
+        var hostReceived = await _hostChannel.ReceiveAsync(cancellationToken).ConfigureAwait(true);
+        var decoded = PacketFrameCodec.Decode(hostReceived);
+        if (decoded.Kind == TransportPacketKind.InputEvent)
+        {
+            var receivedEvent = InputEventCodec.Decode(decoded.Payload.Span);
+            var sessionId = services.SessionIndicator.ActiveSessionId ?? SessionId.CreateNew();
+            _ = services.InputInjector.TryInject(sessionId, receivedEvent);
+            services.TelemetryTracker.RecordPayload(frame.Length);
+        }
     }
 
     private static TransportPacketKind ResolvePacketKind(string message)

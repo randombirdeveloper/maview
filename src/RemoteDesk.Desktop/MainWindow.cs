@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using RemoteDesk.Desktop.Controls;
@@ -41,6 +42,7 @@ internal sealed class MainWindow : Window
     private readonly PathIcon _shieldBadgeIcon;
     private readonly PathIcon _paletteQuickIcon;
     private int _activeTabIndex;
+    private bool _isFullScreen;
 
     public MainWindow(
         DesktopAppServices services,
@@ -61,6 +63,7 @@ internal sealed class MainWindow : Window
         _sidebar = new SidebarPanel(SwitchTab);
         _connectPanel = new ConnectWorkspacePanel(sessionController, services.Preferences, () => SwitchTab(LiveStageTabIndex));
         _liveStagePanel = new LiveSessionStagePanel(sessionController, () => SwitchTab(0)) { Margin = new Thickness(16, 14) };
+        _liveStagePanel.OnToggleFullScreen = ToggleFullScreen;
         _historyPanel = new SessionHistoryPanel(services, sessionController, ReconnectFromHistory);
         _securityPanel = new SecurityWorkspacePanel(services, RefreshAll);
         _appearancePanel = new AppearanceWorkspacePanel(services, RefreshAll, OpenThemeStudio);
@@ -101,6 +104,19 @@ internal sealed class MainWindow : Window
         Opened += async (_, _) => await InitializeAsync().ConfigureAwait(true);
         Closing += async (_, _) => await _sessionController.DisconnectActiveAsync(CancellationToken.None).ConfigureAwait(true);
         Closed += (_, _) => { _desktopWidget.Shutdown(); _sessionController.AttachHostWindow(IntPtr.Zero); localeSub.Dispose(); themeSub.Dispose(); };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F11 && _activeTabIndex == LiveStageTabIndex)
+            {
+                ToggleFullScreen();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && _isFullScreen)
+            {
+                ToggleFullScreen();
+                e.Handled = true;
+            }
+        };
     }
 
     private void OpenLiveStageFromWidget()
@@ -121,7 +137,7 @@ internal sealed class MainWindow : Window
         _contentStack.Margin = new Thickness(marginX, 22);
         var contentWidth = Math.Max(360.0, windowWidth - sidebarWidth - (marginX * 2));
         _connectPanel.ApplyResponsiveLayout(contentWidth);
-        _liveStagePanel.ApplyResponsiveLayout(Math.Max(360.0, windowWidth - sidebarWidth - 32.0));
+        _liveStagePanel.ApplyResponsiveLayout(_isFullScreen ? windowWidth : Math.Max(360.0, windowWidth - sidebarWidth - 32.0));
         _historyPanel.ApplyResponsiveLayout(contentWidth);
         _securityPanel.ApplyResponsiveLayout(contentWidth);
         _appearancePanel.ApplyResponsiveLayout(contentWidth);
@@ -170,8 +186,20 @@ internal sealed class MainWindow : Window
         return grid;
     }
 
+    private void ToggleFullScreen()
+    {
+        _isFullScreen = !_isFullScreen;
+        WindowState = _isFullScreen ? WindowState.FullScreen : WindowState.Normal;
+        _sidebar.IsVisible = !_isFullScreen;
+        _topHeaderGrid.IsVisible = !_isFullScreen;
+        _liveStagePanel.Margin = _isFullScreen ? new Thickness(0) : new Thickness(16, 14);
+        _liveStagePanel.SetFullScreenMode(_isFullScreen);
+        UpdateResponsiveLayout();
+    }
+
     private void SwitchTab(int index)
     {
+        if (_isFullScreen && index != LiveStageTabIndex) { ToggleFullScreen(); }
         _activeTabIndex = index;
         _sidebar.SelectIndex(index);
         _contentScroll.IsVisible = index != LiveStageTabIndex;

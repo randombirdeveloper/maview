@@ -20,5 +20,7 @@ internal enum LucideIconKind
     Trash = 15,
     Activity = 16,
     ChevronDown = 17,
-    Palette = 18
+    Palette = 18,
+    Maximize = 19,
+    Minimize = 20
 }

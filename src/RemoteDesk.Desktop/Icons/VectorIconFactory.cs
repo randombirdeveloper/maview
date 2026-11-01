@@ -46,6 +46,8 @@ internal static class VectorIconFactory
             LucideIconKind.Activity => "F0 M2 11 H5.3 L8.8 2.5 L10.8 2.5 L14.8 17.2 L16.9 11 H22 V13.2 H18.5 L15.2 21.5 L13.2 21.5 L9.2 6.8 L7.1 13.2 H2 Z",
             LucideIconKind.ChevronDown => "F0 M5.3 7.8 L12 14.5 L18.7 7.8 L20.3 9.4 L12 17.7 L3.7 9.4 Z",
             LucideIconKind.Palette => "F0 M12 2 A10 10 0 0 0 2 12 A10 10 0 0 0 12 22 A2.5 2.5 0 0 0 14.5 19.5 C14.5 18.8 14.2 18.2 13.8 17.8 C13.4 17.4 13.8 16.5 14.5 16.5 H16 A6 6 0 0 0 22 10.5 C22 5.8 17.5 2 12 2 Z M6.5 10.5 A1.6 1.6 0 1 0 6.5 13.7 A1.6 1.6 0 1 0 6.5 10.5 Z M9.5 6.2 A1.6 1.6 0 1 0 9.5 9.4 A1.6 1.6 0 1 0 9.5 6.2 Z M14.5 6.2 A1.6 1.6 0 1 0 14.5 9.4 A1.6 1.6 0 1 0 14.5 6.2 Z M17.5 10.5 A1.6 1.6 0 1 0 17.5 13.7 A1.6 1.6 0 1 0 17.5 10.5 Z",
+            LucideIconKind.Maximize => "F0 M3 3 H9 V5 H5 V9 H3 Z M15 3 H21 V9 H19 V5 H15 Z M3 15 H5 V19 H9 V21 H3 Z M19 15 H21 V21 H15 V19 H19 Z",
+            LucideIconKind.Minimize => "F0 M4 9 H9 V4 H7 V7 H4 Z M20 9 H15 V4 H17 V7 H20 Z M9 15 H4 V17 H7 V20 H9 Z M15 15 H20 V17 H17 V20 H15 Z",
             _ => throw new UnreachableException()
         };
 }

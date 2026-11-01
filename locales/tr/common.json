@@ -73,5 +73,7 @@
   "common.live.pointer_drag": "Sürükleniyor ({x}, {y}) • Anlık Doğrudan Kontrol",
   "common.live.pointer_click": "Tıklama iletildi ({x}, {y}) • Anlık Doğrudan Kontrol",
   "common.live.toggle_drawer": "Sohbet ve Dosyalar",
-  "common.live.open_stage": "Oturum Yönetimi"
+  "common.live.open_stage": "Oturum Yönetimi",
+  "common.live.fullscreen": "Tam Ekran (F11)",
+  "common.live.exit_fullscreen": "Tam Ekrandan Çık (F11)"
 }
