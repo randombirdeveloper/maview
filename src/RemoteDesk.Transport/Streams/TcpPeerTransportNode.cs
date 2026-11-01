@@ -28,11 +28,12 @@ public sealed class TcpPeerTransportNode : AsyncDisposableBase
         var pending = await _acceptQueue.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return new StreamEncryptedChannel(pending.Reader, pending.Writer, pending.SessionKey);
+            return new StreamEncryptedChannel(pending.Reader, pending.Writer, pending.Security);
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(pending.SessionKey);
+            CryptographicOperations.ZeroMemory(pending.Security.SendKey);
+            CryptographicOperations.ZeroMemory(pending.Security.ReceiveKey);
         }
     }
 
@@ -41,19 +42,34 @@ public sealed class TcpPeerTransportNode : AsyncDisposableBase
         ThrowIfDisposed();
         using var hostKex = new EphemeralKeyExchange();
         using var viewerKex = new EphemeralKeyExchange();
-        var hostSessionKey = hostKex.DeriveSessionKey(viewerKex.ExportPublicKey());
-        var viewerSessionKey = viewerKex.DeriveSessionKey(hostKex.ExportPublicKey());
+        var (hostSendKey, hostRecvKey) = hostKex.DeriveSessionKeys(viewerKex.ExportPublicKey());
+        var (viewerRecvKey, viewerSendKey) = viewerKex.DeriveSessionKeys(hostKex.ExportPublicKey());
         try
         {
             var hostToViewer = CreateByteQueue();
             var viewerToHost = CreateByteQueue();
-            var pending = new PendingPeerSession(viewerToHost.Reader, hostToViewer.Writer, hostSessionKey);
+            var hostSecurity = new ChannelSecurityContext
+            {
+                SendKey = hostSendKey,
+                ReceiveKey = hostRecvKey,
+                SendDirection = 1,
+                ExpectedReceiveDirection = 2
+            };
+            var viewerSecurity = new ChannelSecurityContext
+            {
+                SendKey = viewerSendKey,
+                ReceiveKey = viewerRecvKey,
+                SendDirection = 2,
+                ExpectedReceiveDirection = 1
+            };
+            var pending = new PendingPeerSession(viewerToHost.Reader, hostToViewer.Writer, hostSecurity);
             await _acceptQueue.Writer.WriteAsync(pending, cancellationToken).ConfigureAwait(false);
-            return new StreamEncryptedChannel(hostToViewer.Reader, viewerToHost.Writer, viewerSessionKey);
+            return new StreamEncryptedChannel(hostToViewer.Reader, viewerToHost.Writer, viewerSecurity);
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(viewerSessionKey);
+            CryptographicOperations.ZeroMemory(viewerSendKey);
+            CryptographicOperations.ZeroMemory(viewerRecvKey);
         }
     }
 
@@ -74,5 +90,5 @@ public sealed class TcpPeerTransportNode : AsyncDisposableBase
     private sealed record PendingPeerSession(
         ChannelReader<byte[]> Reader,
         ChannelWriter<byte[]> Writer,
-        byte[] SessionKey);
+        ChannelSecurityContext Security);
 }

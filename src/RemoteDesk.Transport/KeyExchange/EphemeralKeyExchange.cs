@@ -6,7 +6,8 @@ namespace RemoteDesk.Transport.KeyExchange;
 
 internal sealed class EphemeralKeyExchange : DisposableBase
 {
-    private static readonly byte[] KeyDerivationInfo = Encoding.ASCII.GetBytes("Maview-SessionKey-v1");
+    private static readonly byte[] HostToViewerInfo = Encoding.ASCII.GetBytes("Maview-v1-HostToViewer");
+    private static readonly byte[] ViewerToHostInfo = Encoding.ASCII.GetBytes("Maview-v1-ViewerToHost");
     private readonly byte[] _pkcs8PrivateKey;
     private readonly byte[] _subjectPublicKey;
 
@@ -23,7 +24,7 @@ internal sealed class EphemeralKeyExchange : DisposableBase
         return _subjectPublicKey.ToArray();
     }
 
-    public byte[] DeriveSessionKey(ReadOnlySpan<byte> remotePublicKeyBytes)
+    public (byte[] HostToViewerKey, byte[] ViewerToHostKey) DeriveSessionKeys(ReadOnlySpan<byte> remotePublicKeyBytes)
     {
         ThrowIfDisposed();
         using var local = ECDiffieHellman.Create();
@@ -33,12 +34,21 @@ internal sealed class EphemeralKeyExchange : DisposableBase
         var rawSecret = local.DeriveRawSecretAgreement(remote.PublicKey);
         try
         {
-            return HKDF.DeriveKey(HashAlgorithmName.SHA256, rawSecret, 32, null, KeyDerivationInfo);
+            var hostToViewer = HKDF.DeriveKey(HashAlgorithmName.SHA256, rawSecret, 32, null, HostToViewerInfo);
+            var viewerToHost = HKDF.DeriveKey(HashAlgorithmName.SHA256, rawSecret, 32, null, ViewerToHostInfo);
+            return (hostToViewer, viewerToHost);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(rawSecret);
         }
+    }
+
+    public byte[] DeriveSessionKey(ReadOnlySpan<byte> remotePublicKeyBytes)
+    {
+        var (h2v, v2h) = DeriveSessionKeys(remotePublicKeyBytes);
+        CryptographicOperations.ZeroMemory(v2h);
+        return h2v;
     }
 
     protected override void DisposeManaged() =>

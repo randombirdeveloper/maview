@@ -2,19 +2,26 @@ namespace RemoteDesk.Transport;
 
 public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
 {
+    private readonly Lock _sync = new();
     private DateTimeOffset _windowStartUtc = timeProvider.GetUtcNow();
     private int _windowFrames;
     private long _windowBytes;
-    private int _lastFps = 12;
-    private int _lastKilobytesPerSec = 230;
+    private int _lastFps;
+    private int _lastKilobytesPerSec;
 
-    public TransportRouteMode ActiveRouteMode { get; private set; } = TransportRouteMode.DirectPeerTls;
+    public TransportRouteMode ActiveRouteMode { get; private set; } = TransportRouteMode.Loopback;
 
     public long TotalFrames { get; private set; }
 
     public long TotalBytes { get; private set; }
 
-    public void SetRouteMode(TransportRouteMode routeMode) => ActiveRouteMode = routeMode;
+    public void SetRouteMode(TransportRouteMode routeMode)
+    {
+        lock (_sync)
+        {
+            ActiveRouteMode = routeMode;
+        }
+    }
 
     public void RecordFrame(int byteCount)
     {
@@ -23,11 +30,14 @@ public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
             return;
         }
 
-        TotalFrames++;
-        TotalBytes += byteCount;
-        _windowFrames++;
-        _windowBytes += byteCount;
-        RotateWindowIfElapsed();
+        lock (_sync)
+        {
+            TotalFrames++;
+            TotalBytes += byteCount;
+            _windowFrames++;
+            _windowBytes += byteCount;
+            RotateWindowIfElapsed();
+        }
     }
 
     public void RecordPayload(int byteCount)
@@ -37,29 +47,41 @@ public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
             return;
         }
 
-        TotalBytes += byteCount;
-        _windowBytes += byteCount;
-        RotateWindowIfElapsed();
+        lock (_sync)
+        {
+            TotalBytes += byteCount;
+            _windowBytes += byteCount;
+            RotateWindowIfElapsed();
+        }
     }
 
     public SessionTelemetrySnapshot GetSnapshot()
     {
-        RotateWindowIfElapsed();
-        return new SessionTelemetrySnapshot(
-            _lastFps,
-            _lastKilobytesPerSec,
-            TotalFrames,
-            TotalBytes,
-            ActiveRouteMode);
+        lock (_sync)
+        {
+            RotateWindowIfElapsed();
+            return new SessionTelemetrySnapshot(
+                _lastFps,
+                _lastKilobytesPerSec,
+                TotalFrames,
+                TotalBytes,
+                ActiveRouteMode);
+        }
     }
 
     public void Reset()
     {
-        _windowStartUtc = timeProvider.GetUtcNow();
-        _windowFrames = 0;
-        _windowBytes = 0;
-        TotalFrames = 0;
-        TotalBytes = 0;
+        lock (_sync)
+        {
+            _windowStartUtc = timeProvider.GetUtcNow();
+            _windowFrames = 0;
+            _windowBytes = 0;
+            TotalFrames = 0;
+            TotalBytes = 0;
+            _lastFps = 0;
+            _lastKilobytesPerSec = 0;
+            ActiveRouteMode = TransportRouteMode.Loopback;
+        }
     }
 
     private void RotateWindowIfElapsed()
@@ -71,8 +93,8 @@ public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
             return;
         }
 
-        _lastFps = Math.Max(1, (int)Math.Round(_windowFrames / elapsedSeconds));
-        _lastKilobytesPerSec = Math.Max(1, (int)Math.Round((_windowBytes / 1024.0) / elapsedSeconds));
+        _lastFps = _windowFrames == 0 ? 0 : (int)Math.Round(_windowFrames / elapsedSeconds);
+        _lastKilobytesPerSec = _windowBytes == 0 ? 0 : (int)Math.Round((_windowBytes / 1024.0) / elapsedSeconds);
         _windowStartUtc = now;
         _windowFrames = 0;
         _windowBytes = 0;

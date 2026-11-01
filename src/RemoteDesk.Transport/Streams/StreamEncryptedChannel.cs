@@ -11,8 +11,38 @@ internal sealed class StreamEncryptedChannel : AsyncDisposableBase, ISecureChann
     private const int TagSize = 16;
     private readonly ChannelReader<byte[]> _reader;
     private readonly ChannelWriter<byte[]> _writer;
-    private readonly byte[] _sessionKey;
-    private long _nonceCounter;
+    private readonly byte[] _sendKey;
+    private readonly byte[] _receiveKey;
+    private readonly byte _sendDirection;
+    private readonly byte _expectedReceiveDirection;
+    private long _sendSequence;
+    private long _lastReceiveSequence;
+
+    public StreamEncryptedChannel(
+        ChannelReader<byte[]> reader,
+        ChannelWriter<byte[]> writer,
+        ChannelSecurityContext security)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(security);
+        if (security.SendKey.Length != 32)
+        {
+            throw new ArgumentException("Send key must be 32 bytes.", nameof(security));
+        }
+
+        if (security.ReceiveKey.Length != 32)
+        {
+            throw new ArgumentException("Receive key must be 32 bytes.", nameof(security));
+        }
+
+        _reader = reader;
+        _writer = writer;
+        _sendKey = security.SendKey.ToArray();
+        _receiveKey = security.ReceiveKey.ToArray();
+        _sendDirection = security.SendDirection;
+        _expectedReceiveDirection = security.ExpectedReceiveDirection;
+    }
 
     public StreamEncryptedChannel(
         ChannelReader<byte[]> reader,
@@ -28,7 +58,10 @@ internal sealed class StreamEncryptedChannel : AsyncDisposableBase, ISecureChann
 
         _reader = reader;
         _writer = writer;
-        _sessionKey = sessionKey.ToArray();
+        _sendKey = sessionKey.ToArray();
+        _receiveKey = sessionKey.ToArray();
+        _sendDirection = 1;
+        _expectedReceiveDirection = 1;
     }
 
     public ValueTask SendAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
@@ -48,7 +81,8 @@ internal sealed class StreamEncryptedChannel : AsyncDisposableBase, ISecureChann
     protected override ValueTask DisposeManagedAsync()
     {
         _writer.TryComplete();
-        CryptographicOperations.ZeroMemory(_sessionKey);
+        CryptographicOperations.ZeroMemory(_sendKey);
+        CryptographicOperations.ZeroMemory(_receiveKey);
         return ValueTask.CompletedTask;
     }
 
@@ -58,9 +92,10 @@ internal sealed class StreamEncryptedChannel : AsyncDisposableBase, ISecureChann
         var nonce = output.AsSpan(0, NonceSize);
         var tag = output.AsSpan(NonceSize, TagSize);
         var ciphertext = output.AsSpan(NonceSize + TagSize);
-        BinaryPrimitives.WriteInt64BigEndian(nonce[4..], Interlocked.Increment(ref _nonceCounter));
-        using var aesGcm = new AesGcm(_sessionKey, TagSize);
-        aesGcm.Encrypt(nonce, plaintext, ciphertext, tag);
+        nonce[0] = _sendDirection;
+        BinaryPrimitives.WriteInt64BigEndian(nonce[4..], Interlocked.Increment(ref _sendSequence));
+        using var cipher = new AesGcm(_sendKey, TagSize);
+        cipher.Encrypt(nonce, plaintext, ciphertext, tag, nonce);
         return output;
     }
 
@@ -74,9 +109,21 @@ internal sealed class StreamEncryptedChannel : AsyncDisposableBase, ISecureChann
         var nonce = frame[..NonceSize];
         var tag = frame.Slice(NonceSize, TagSize);
         var ciphertext = frame[(NonceSize + TagSize)..];
+        if (_expectedReceiveDirection != 0 && nonce[0] != _expectedReceiveDirection)
+        {
+            throw new CryptographicException("Frame direction mismatch.");
+        }
+
+        var sequence = BinaryPrimitives.ReadInt64BigEndian(nonce[4..]);
+        if (sequence <= _lastReceiveSequence)
+        {
+            throw new CryptographicException("Replayed or out-of-order frame.");
+        }
+
+        _lastReceiveSequence = sequence;
         var plaintext = new byte[ciphertext.Length];
-        using var aesGcm = new AesGcm(_sessionKey, TagSize);
-        aesGcm.Decrypt(nonce, ciphertext, tag, plaintext);
+        using var cipher = new AesGcm(_receiveKey, TagSize);
+        cipher.Decrypt(nonce, ciphertext, tag, plaintext, nonce);
         return plaintext;
     }
 }

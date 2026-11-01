@@ -6,10 +6,16 @@ namespace RemoteDesk.Transport.Codecs;
 public static class PacketFrameCodec
 {
     public const int HeaderSize = 9;
+    public const int MaxPayloadSize = 16 * 1024 * 1024;
 
     public static byte[] Encode(TransportPacket packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
+        if (packet.Payload.Length > MaxPayloadSize)
+        {
+            throw new ArgumentException("Packet payload exceeds maximum allowed size.", nameof(packet));
+        }
+
         var payloadSpan = packet.Payload.Span;
         var buffer = new byte[HeaderSize + payloadSpan.Length];
         buffer[0] = (byte)packet.Kind;
@@ -28,9 +34,14 @@ public static class PacketFrameCodec
 
         var span = frame.Span;
         var kind = (TransportPacketKind)span[0];
+        if (!Enum.IsDefined(kind))
+        {
+            throw new InvalidDataException("Unknown transport packet kind.");
+        }
+
         var sequence = BinaryPrimitives.ReadInt32BigEndian(span.Slice(1, 4));
         var length = BinaryPrimitives.ReadInt32BigEndian(span.Slice(5, 4));
-        if (length < 0 || frame.Length < HeaderSize + length)
+        if (length < 0 || length > MaxPayloadSize || length != frame.Length - HeaderSize)
         {
             throw new InvalidDataException("Transport frame payload length is invalid.");
         }

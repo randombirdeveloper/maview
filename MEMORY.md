@@ -84,6 +84,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
+| 2026-11-01 | pending | fix | Add directional HKDF AES-GCM session encryption, frame sequence validation, and codec bounds | RemoteDesk.Transport, RemoteDesk.Leak.Tests |
 | 2026-11-01 | bb25358 | fix | Harden security, stateless session handler, concurrent audit log, and secret masking | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Domain, RemoteDesk.Transport, tests/ |
 | 2026-11-01 | d72610b | fix | Remove synthetic demo session seeding, pre-seeded trusted peers, and disable autostart by default | RemoteDesk.Desktop, RemoteDesk.Leak.Tests, scripts/ |
 | 2026-11-01 | 4fe3ace | fix | Preserve embedded spaces in multi-character TextInput while ignoring standalone Spacebar TextInput, and add empty WorkerW overload and tests | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
