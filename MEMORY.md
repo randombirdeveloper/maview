@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 2f070f3 |
+| Last commit | 28cdddc |
 
 ## 2. Module Map
 
@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-11-01 | 2f070f3 | fix | Remove US-OEM fallback in ResolveCharacterCode, dispatch WM_KEYDOWN+WM_CHAR for Space without repeat flag, clear AltGr Ctrl latch, and re-activate clicked controls | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-11-01 | 28cdddc | fix | Ignore Space (0x20) in OnViewportTextInput to prevent double-injection and skip empty WorkerW desktop overlays in IsCandidateWindowAtPoint | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-11-01 | 28cdddc | fix | Remove US-OEM fallback in ResolveCharacterCode, dispatch WM_KEYDOWN+WM_CHAR for Space without repeat flag, clear AltGr Ctrl latch, and re-activate clicked controls | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 675886a | fix | Defer printable KeyDown to TextInput, send WM_KEYDOWN+WM_CHAR for Enter/Tab/Back, guard desktop/shell Z-order, dispatch non-client/double-click/mouse-activate messages, and align DPI screen bounds | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-11-01 | d35944c | fix | Fix primary excluded window Z-order retention, PointerMove focus preservation, WM_CHAR/TranslateMessage duplication, shifted/Turkish/Ctrl key dispatch, duplicate in-window banner, and widget drag pinning | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 6e63271 | feat | Add OS-level bottom-right floating ActiveSessionWidgetWindow, separate full-page Session Control workspace tab, 16:9 letterbox coordinate mapping, and Win32 target control focus/numpad/OEM key injection | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, locales/, RemoteDesk.Leak.Tests |

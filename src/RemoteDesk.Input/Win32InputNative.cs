@@ -217,6 +217,10 @@ internal static class Win32InputNative
         if (keyCode > 0) { _ = PostMessageW(targetHwnd, isDown ? WmKeyDown : WmKeyUp, new IntPtr(keyCode), Win32KeyboardMapper.BuildKeyMessageLParam(keyCode, isDown)); }
     }
 
+    public static bool IsEmptyWorkerWindow(IntPtr hwnd) =>
+        hwnd != IntPtr.Zero && GetTopWindow(hwnd) == IntPtr.Zero &&
+        string.Equals(GetWindowClassName(hwnd), "WorkerW", StringComparison.Ordinal);
+
     private static bool IsCandidateWindowAtPoint(IntPtr hwnd, (IntPtr ExcludedHwnd, uint ExcludedPid) filter, (int X, int Y) screenPt)
     {
         if (hwnd == filter.ExcludedHwnd || !IsEligibleWindowState(hwnd)) { return false; }
@@ -227,7 +231,8 @@ internal static class Win32InputNative
 
     private static bool IsEligibleWindowState(IntPtr hwnd) =>
         IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) && !IsIconic(hwnd) &&
-        !IsWindowCloaked(hwnd) && (GetWindowLongW(hwnd, GwlExStyle) & WsExTransparent) == 0;
+        !IsWindowCloaked(hwnd) && (GetWindowLongW(hwnd, GwlExStyle) & WsExTransparent) == 0 &&
+        !IsEmptyWorkerWindow(hwnd);
 
     private static bool IsWindowCloaked(IntPtr hwnd) =>
         DwmGetWindowAttribute(hwnd, DwmwaCloaked, out var cloaked, sizeof(int)) == 0 && cloaked != 0;

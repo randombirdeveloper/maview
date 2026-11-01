@@ -31,6 +31,9 @@ internal static class AvaloniaKeyMapper
     public static bool IsCtrlShortcut(KeyModifiers modifiers) =>
         modifiers.HasFlag(KeyModifiers.Control) && !modifiers.HasFlag(KeyModifiers.Alt);
 
+    public static bool IsTextInputChar(char ch) =>
+        ch > 0x20 && ch != 0x7F;
+
     public static bool ShouldDeferToTextInput(Key key, KeyModifiers modifiers, string? keySymbol = null)
     {
         if (key == Key.Space ||
@@ -42,7 +45,7 @@ internal static class AvaloniaKeyMapper
         }
 
         if (!string.IsNullOrEmpty(keySymbol) && keySymbol.Length == 1 &&
-            keySymbol[0] > 0x20 && keySymbol[0] != 0x7F)
+            IsTextInputChar(keySymbol[0]))
         {
             return true;
         }
