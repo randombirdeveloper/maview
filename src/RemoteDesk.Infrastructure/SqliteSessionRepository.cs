@@ -8,6 +8,8 @@ namespace RemoteDesk.Infrastructure;
 internal sealed class SqliteSessionRepository(string connectionString) : ISessionRepository
 {
     private const string EnsureSchemaSql = """
+        PRAGMA journal_mode=WAL;
+        PRAGMA busy_timeout=5000;
         CREATE TABLE IF NOT EXISTS sessions (
             session_id TEXT PRIMARY KEY,
             peer_id TEXT NOT NULL,
@@ -27,15 +29,17 @@ internal sealed class SqliteSessionRepository(string connectionString) : ISessio
             $id, $peerId, $peerName, $direction, $startedAt, $endedAt, $thumbPath, $thumbHash
         )
         ON CONFLICT(session_id) DO UPDATE SET
-            ended_at = excluded.ended_at,
-            thumbnail_path = excluded.thumbnail_path,
-            thumbnail_sha256 = excluded.thumbnail_sha256;
+            ended_at = COALESCE(excluded.ended_at, sessions.ended_at),
+            thumbnail_path = COALESCE(excluded.thumbnail_path, sessions.thumbnail_path),
+            thumbnail_sha256 = COALESCE(excluded.thumbnail_sha256, sessions.thumbnail_sha256);
         """;
+
+    private volatile bool _initialized;
 
     public async Task SaveAsync(SessionRecord session, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(session);
-        using var connection = await OpenInitializedConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         using var command = connection.CreateCommand();
         command.CommandText = UpsertSql;
         BindSessionParameters(command, session);
@@ -44,7 +48,7 @@ internal sealed class SqliteSessionRepository(string connectionString) : ISessio
 
     public async Task<SessionRecord?> GetByIdAsync(SessionId sessionId, CancellationToken cancellationToken)
     {
-        using var connection = await OpenInitializedConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT session_id, peer_id, peer_name, direction, started_at, ended_at, thumbnail_path, thumbnail_sha256 FROM sessions WHERE session_id = $id;";
         command.Parameters.AddWithValue("$id", sessionId.ToString());
@@ -54,9 +58,9 @@ internal sealed class SqliteSessionRepository(string connectionString) : ISessio
 
     public async Task<IReadOnlyList<SessionRecord>> GetAllAsync(CancellationToken cancellationToken)
     {
-        using var connection = await OpenInitializedConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT session_id, peer_id, peer_name, direction, started_at, ended_at, thumbnail_path, thumbnail_sha256 FROM sessions;";
+        command.CommandText = "SELECT session_id, peer_id, peer_name, direction, started_at, ended_at, thumbnail_path, thumbnail_sha256 FROM sessions ORDER BY started_at DESC;";
         using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         var list = new List<SessionRecord>();
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -69,21 +73,32 @@ internal sealed class SqliteSessionRepository(string connectionString) : ISessio
 
     public async Task DeleteAsync(SessionId sessionId, CancellationToken cancellationToken)
     {
-        using var connection = await OpenInitializedConnectionAsync(cancellationToken).ConfigureAwait(false);
+        using var connection = await OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         using var command = connection.CreateCommand();
         command.CommandText = "DELETE FROM sessions WHERE session_id = $id;";
         command.Parameters.AddWithValue("$id", sessionId.ToString());
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<SqliteConnection> OpenInitializedConnectionAsync(CancellationToken cancellationToken)
+    private async Task<SqliteConnection> OpenConnectionAsync(CancellationToken cancellationToken)
     {
         var connection = new SqliteConnection(connectionString);
         await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await EnsureInitializedAsync(connection, cancellationToken).ConfigureAwait(false);
+        return connection;
+    }
+
+    private async Task EnsureInitializedAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
         using var schemaCmd = connection.CreateCommand();
         schemaCmd.CommandText = EnsureSchemaSql;
         await schemaCmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        return connection;
+        _initialized = true;
     }
 
     private static void BindSessionParameters(SqliteCommand command, SessionRecord session)
