@@ -218,8 +218,10 @@ internal static class Win32InputNative
     }
 
     public static bool IsEmptyWorkerWindow(IntPtr hwnd) =>
-        hwnd != IntPtr.Zero && GetTopWindow(hwnd) == IntPtr.Zero &&
-        string.Equals(GetWindowClassName(hwnd), "WorkerW", StringComparison.Ordinal);
+        hwnd != IntPtr.Zero && IsEmptyWorkerWindow(GetWindowClassName(hwnd), GetTopWindow(hwnd));
+
+    public static bool IsEmptyWorkerWindow(string className, IntPtr firstChildHwnd) =>
+        firstChildHwnd == IntPtr.Zero && string.Equals(className, "WorkerW", StringComparison.Ordinal);
 
     private static bool IsCandidateWindowAtPoint(IntPtr hwnd, (IntPtr ExcludedHwnd, uint ExcludedPid) filter, (int X, int Y) screenPt)
     {

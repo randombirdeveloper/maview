@@ -265,9 +265,10 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void OnViewportTextInput(object? sender, TextInputEventArgs e)
     {
-        if (string.IsNullOrEmpty(e.Text) || !e.Text.Any(AvaloniaKeyMapper.IsTextInputChar)) { return; }
-        foreach (var ch in e.Text.Where(AvaloniaKeyMapper.IsTextInputChar)) { _ = _controller.TryInjectKey(0, isKeyDown: true, (ch, false, false)); }
-        (_lastKeyName, _state.Mode, e.Handled) = (e.Text, 1, true);
+        var text = AvaloniaKeyMapper.FilterTextInput(e.Text);
+        if (text.Length == 0) { return; }
+        foreach (var ch in text) { _ = _controller.TryInjectKey(0, isKeyDown: true, (ch, false, false)); }
+        (_lastKeyName, _state.Mode, e.Handled) = (text, 1, true);
         if (_localizer is not null) { UpdateFeedbackLabel(_localizer); }
         ScheduleFollowUpFrame();
     }

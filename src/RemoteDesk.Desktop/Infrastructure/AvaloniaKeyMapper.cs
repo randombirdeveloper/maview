@@ -34,6 +34,11 @@ internal static class AvaloniaKeyMapper
     public static bool IsTextInputChar(char ch) =>
         ch > 0x20 && ch != 0x7F;
 
+    public static string FilterTextInput(string? text) =>
+        string.IsNullOrEmpty(text) || !text.Any(IsTextInputChar)
+            ? string.Empty
+            : new string([.. text.Where(c => c >= 0x20 && c != 0x7F)]);
+
     public static bool ShouldDeferToTextInput(Key key, KeyModifiers modifiers, string? keySymbol = null)
     {
         if (key == Key.Space ||

@@ -70,6 +70,10 @@ public sealed class SessionControlAndInputDispatchTests
         AvaloniaKeyMapper.IsTextInputChar('\r').ShouldBeFalse();
         AvaloniaKeyMapper.IsTextInputChar((char)0x7F).ShouldBeFalse();
         AvaloniaKeyMapper.IsTextInputChar('ğ').ShouldBeTrue();
+        AvaloniaKeyMapper.FilterTextInput(" ").ShouldBe(string.Empty);
+        AvaloniaKeyMapper.FilterTextInput("\r\t\b").ShouldBe(string.Empty);
+        AvaloniaKeyMapper.FilterTextInput("ğ").ShouldBe("ğ");
+        AvaloniaKeyMapper.FilterTextInput("merhaba dünya").ShouldBe("merhaba dünya");
         var enterLParam = (int)Win32KeyboardMapper.BuildKeyMessageLParam(0x0D, isDown: true, suppressCharTranslation: true).ToInt64();
         (enterLParam & 0x40000000).ShouldBe(0);
         (enterLParam & unchecked((int)0x80000000)).ShouldNotBe(0);
@@ -111,6 +115,9 @@ public sealed class SessionControlAndInputDispatchTests
         Win32InputNative.IsDesktopOrShellWindow(GetDesktopWindow()).ShouldBeTrue();
         Win32InputNative.IsEmptyWorkerWindow(IntPtr.Zero).ShouldBeFalse();
         Win32InputNative.IsEmptyWorkerWindow(GetDesktopWindow()).ShouldBeFalse();
+        Win32InputNative.IsEmptyWorkerWindow("WorkerW", IntPtr.Zero).ShouldBeTrue();
+        Win32InputNative.IsEmptyWorkerWindow("WorkerW", new IntPtr(1)).ShouldBeFalse();
+        Win32InputNative.IsEmptyWorkerWindow("Progman", IntPtr.Zero).ShouldBeFalse();
         Win32InputNative.IsEmptyWorkerWindow(Win32InputNative.FindTopWindowBehind(new IntPtr(1001), (10, 10))).ShouldBeFalse();
         Win32InputNative.TryGetWindowOrigin(GetDesktopWindow(), out _).ShouldBeFalse();
         Win32InputNative.TryDispatchWindowCommand(GetDesktopWindow(), Win32InputNative.HtClose).ShouldBeFalse();
