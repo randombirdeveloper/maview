@@ -114,7 +114,7 @@ internal sealed class UserPreferencesStore
 
     private void SeedDefaultFlags()
     {
-        _flags[SettingsKeys.SystemAutostart.Value] = true;
+        _flags[SettingsKeys.SystemAutostart.Value] = false;
         _flags[SettingsKeys.SystemMinimizeToTray.Value] = true;
         _flags[SettingsKeys.SystemStartMinimized.Value] = false;
         _flags[SettingsKeys.SystemPreventSleep.Value] = true;
@@ -124,7 +124,7 @@ internal sealed class UserPreferencesStore
         _flags[SettingsKeys.SessionHighFps.Value] = false;
         _flags[SettingsKeys.SecurityRequireConsent.Value] = true;
         _flags[SettingsKeys.SecurityRequirePairingCode.Value] = true;
-        _flags[SettingsKeys.SecurityTrustedPasswordless.Value] = true;
+        _flags[SettingsKeys.SecurityTrustedPasswordless.Value] = false;
         _flags[SettingsKeys.SecurityRotatePassword.Value] = true;
         _flags[SettingsKeys.SecurityLockOnEnd.Value] = false;
         _flags[SettingsKeys.SecurityAuditLog.Value] = true;
@@ -133,7 +133,6 @@ internal sealed class UserPreferencesStore
         _flags[CommonKeys.OptionClipboardSync.Value] = true;
         _flags[CommonKeys.OptionCaptureThumbnail.Value] = true;
         _flags[CommonKeys.OptionUnattended.Value] = false;
-        _trustedPeers.Add("518 209 441");
     }
 
     private void SyncUnattendedPolicy()
@@ -167,15 +166,22 @@ internal sealed class UserPreferencesStore
             return;
         }
 
-        var json = File.ReadAllText(_filePath);
-        var model = JsonSerializer.Deserialize<PreferencesPayload>(json);
-        if (model is null)
+        try
+        {
+            var json = File.ReadAllText(_filePath);
+            var model = JsonSerializer.Deserialize<PreferencesPayload>(json);
+            if (model is null)
+            {
+                return;
+            }
+
+            ApplyLoadedFlags(model.Flags);
+            ApplyLoadedPeers(model.TrustedPeers);
+        }
+        catch (Exception ex) when (ex is JsonException or IOException)
         {
             return;
         }
-
-        ApplyLoadedFlags(model.Flags);
-        ApplyLoadedPeers(model.TrustedPeers);
     }
 
     private void ApplyLoadedFlags(Dictionary<string, bool>? loadedFlags)

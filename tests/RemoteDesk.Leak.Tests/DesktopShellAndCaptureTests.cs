@@ -1,21 +1,13 @@
 using Avalonia.Media;
 using Microsoft.Extensions.DependencyInjection;
 using RemoteDesk.Capture;
-using RemoteDesk.Desktop;
 using RemoteDesk.Desktop.Icons;
 using RemoteDesk.Desktop.Infrastructure;
 using RemoteDesk.Domain;
 using RemoteDesk.Extensions.Abstractions;
-using RemoteDesk.Extensions.Host;
-using RemoteDesk.Infrastructure;
 using RemoteDesk.Input;
-using RemoteDesk.Localization;
 using RemoteDesk.Localization.Keys;
-using RemoteDesk.Security;
 using RemoteDesk.Security.Audit;
-using RemoteDesk.Sessions;
-using RemoteDesk.Theming;
-using RemoteDesk.Transport;
 using Shouldly;
 using Xunit;
 
@@ -121,7 +113,8 @@ public sealed class DesktopShellAndCaptureTests
         Directory.CreateDirectory(tempDir);
         try
         {
-            await using var provider = BuildFullShellProvider(tempDir);
+            var fixture = new DesktopShellTestFixture();
+            await using var provider = fixture.BuildFullShellProvider(tempDir);
             var services = provider.GetRequiredService<DesktopAppServices>();
             var controller = provider.GetRequiredService<ActiveSessionController>();
             await services.ExtensionBootstrapper.EnsureLoadedAsync(ct);
@@ -157,13 +150,16 @@ public sealed class DesktopShellAndCaptureTests
         Directory.CreateDirectory(tempDir);
         try
         {
-            await using var provider = BuildFullShellProvider(tempDir);
+            var fixture = new DesktopShellTestFixture();
+            await using var provider = fixture.BuildFullShellProvider(tempDir);
             var controller = provider.GetRequiredService<ActiveSessionController>();
             var prefs = provider.GetRequiredService<UserPreferencesStore>();
             var auditLog = provider.GetRequiredService<IAuditLog>();
             var services = provider.GetRequiredService<DesktopAppServices>();
+            prefs.IsAutostartRegistered.ShouldBeFalse();
+            prefs.SetFlag(SettingsKeys.SystemAutostart, true);
             prefs.IsAutostartRegistered.ShouldBeTrue();
-            ConfigurePreferenceFlags(prefs);
+            fixture.ConfigurePreferenceFlags(prefs);
 
             controller.GetFrameIntervalMilliseconds().ShouldBe(28);
             controller.IsHardwareAccelerationEnabled.ShouldBeFalse();
@@ -211,7 +207,8 @@ public sealed class DesktopShellAndCaptureTests
         Directory.CreateDirectory(tempDir);
         try
         {
-            await using var provider = BuildFullShellProvider(tempDir);
+            var fixture = new DesktopShellTestFixture();
+            await using var provider = fixture.BuildFullShellProvider(tempDir);
             var services = provider.GetRequiredService<DesktopAppServices>();
             var seeder = provider.GetRequiredService<SessionBootstrapSeeder>();
             var noThumbSession = await SeedSyntheticAndOptOutSessionsAsync(services, ct);
@@ -221,6 +218,33 @@ public sealed class DesktopShellAndCaptureTests
 
             reloadedNoThumb.ShouldNotBeNull();
             reloadedNoThumb.Thumbnail.ShouldBeNull();
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task InitializeAsync_WhenEmptyCatalog_DoesNotCreateSyntheticSessions()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tempDir = Path.Combine(Path.GetTempPath(), $"remotedesk-empty-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var fixture = new DesktopShellTestFixture();
+            await using var provider = fixture.BuildFullShellProvider(tempDir);
+            var services = provider.GetRequiredService<DesktopAppServices>();
+            var seeder = provider.GetRequiredService<SessionBootstrapSeeder>();
+
+            await seeder.InitializeAsync(ct);
+            var sessions = await services.SessionCatalog.ListAsync(ct);
+
+            sessions.ShouldBeEmpty();
         }
         finally
         {
@@ -253,46 +277,5 @@ public sealed class DesktopShellAndCaptureTests
         noThumbSession.End(now.AddMinutes(-2));
         await services.SessionRepository.SaveAsync(noThumbSession, ct);
         return noThumbSession;
-    }
-
-    private static void ConfigurePreferenceFlags(UserPreferencesStore prefs)
-    {
-        prefs.SetFlag(SettingsKeys.SessionHighFps, true);
-        prefs.SetFlag(SettingsKeys.SessionHardwareAccel, false);
-        prefs.SetFlag(SettingsKeys.SecurityLockOnEnd, true);
-        prefs.SetFlag(SettingsKeys.SystemPreventSleep, true);
-        prefs.SetFlag(SettingsKeys.SystemAutostart, false);
-        prefs.SetFlag(SettingsKeys.SystemMinimizeToTray, false);
-        prefs.SetFlag(SettingsKeys.SystemStartMinimized, true);
-    }
-
-    private static ServiceProvider BuildFullShellProvider(string tempDir)
-    {
-        var services = new ServiceCollection();
-        var repoRoot = FindRepoRoot();
-        var consentBridge = new ConsentModalBridge();
-        services.AddSingleton(TimeProvider.System);
-        services.AddRemoteDeskLocalization(Path.Combine(repoRoot, "locales"));
-        services.AddRemoteDeskTheming(Path.Combine(tempDir, "theme.json"));
-        services.AddRemoteDeskInfrastructure($"Data Source={Path.Combine(tempDir, "sessions.db")};Pooling=False");
-        services.AddRemoteDeskSessions(tempDir);
-        services.AddRemoteDeskSecurity(Path.Combine(tempDir, "audit.jsonl"), consentBridge.PromptAsync);
-        services.AddRemoteDeskCapture();
-        services.AddRemoteDeskInput();
-        services.AddRemoteDeskTransport();
-        services.AddRemoteDeskExtensionHost();
-        services.AddRemoteDeskDesktopShell(Path.Combine(tempDir, "prefs.json"), consentBridge);
-        return services.BuildServiceProvider();
-    }
-
-    private static string FindRepoRoot()
-    {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
-        while (current is not null && !File.Exists(Path.Combine(current.FullName, "RemoteDesk.sln")))
-        {
-            current = current.Parent;
-        }
-
-        return current!.FullName;
     }
 }

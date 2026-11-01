@@ -57,7 +57,7 @@ internal sealed class MainWindow : Window
         _topHeaderGrid = BuildTopHeaderGrid();
         _themeStudioModal = new ThemeStudioModal(services.Localization, services.ThemeService, RefreshAll);
         _desktopWidget = new ActiveSessionWidgetWindow(sessionController, OpenLiveStageFromWidget);
-        _sidebar = new SidebarPanel(SwitchTab, TriggerIncomingSimulation);
+        _sidebar = new SidebarPanel(SwitchTab);
         _connectPanel = new ConnectWorkspacePanel(sessionController, services.Preferences, () => SwitchTab(LiveStageTabIndex));
         _liveStagePanel = new LiveSessionStagePanel(sessionController, () => SwitchTab(0)) { Margin = new Thickness(16, 14) };
         _historyPanel = new SessionHistoryPanel(services, sessionController, ReconnectFromHistory);
@@ -181,14 +181,6 @@ internal sealed class MainWindow : Window
         _appearancePanel.IsVisible = index == 4;
         UpdateResponsiveLayout();
         RefreshAll();
-    }
-
-    private async void TriggerIncomingSimulation()
-    {
-        if (await _sessionController.StartIncomingSimulationAsync(CancellationToken.None).ConfigureAwait(true))
-        {
-            SwitchTab(LiveStageTabIndex);
-        }
     }
 
     private async void ReconnectFromHistory(SessionRecord session)

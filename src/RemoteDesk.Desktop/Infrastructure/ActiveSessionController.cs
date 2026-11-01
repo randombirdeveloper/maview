@@ -75,14 +75,6 @@ internal sealed class ActiveSessionController
     public Task<bool> StartOutgoingWithCodeAsync(string peerIdText, string? pairingCodeInput, CancellationToken cancellationToken) =>
         StartOutgoingCoreAsync(PeerIdentityResolver.Resolve(peerIdText, null), pairingCodeInput, cancellationToken);
 
-    public async Task<bool> StartIncomingSimulationAsync(CancellationToken cancellationToken)
-    {
-        await DisconnectActiveAsync(cancellationToken).ConfigureAwait(true);
-        var peer = PeerIdentityResolver.Resolve("518 209 441", null);
-        var request = new StartSessionRequest(peer, SessionDirection.Incoming, SessionAccessLevel.FullControl) { PairingCode = CurrentPairingCode.Value };
-        return await StartCoreAsync(request, cancellationToken).ConfigureAwait(true);
-    }
-
     public async Task<FrameLease> CaptureFrameAsync(CancellationToken cancellationToken)
     {
         var lease = await _services.FrameSource.CaptureFrameAsync(ActiveSession?.Id ?? SessionId.CreateNew(), cancellationToken).ConfigureAwait(true);

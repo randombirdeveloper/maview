@@ -16,15 +16,16 @@ internal sealed class SidebarPanel : Border
     {
         Width = 42,
         Height = 42,
-        CornerRadius = new CornerRadius(12)
+        CornerRadius = new CornerRadius(10),
+        HorizontalAlignment = HorizontalAlignment.Left
     };
 
     private readonly Border _statusPill = new()
     {
         CornerRadius = new CornerRadius(8),
-        Padding = new Thickness(10, 7),
-        BorderThickness = new Thickness(1),
-        Margin = new Thickness(0, 0, 0, 12)
+        Padding = new Thickness(10, 6),
+        Margin = new Thickness(0, 0, 0, 14),
+        BorderThickness = new Thickness(1)
     };
 
     private readonly Border _statusDot = new()
@@ -36,18 +37,10 @@ internal sealed class SidebarPanel : Border
     };
 
     private readonly PathIcon _brandIcon;
-    private readonly PathIcon _modalBtnIcon;
     private readonly StackPanel _brandTextCol = new() { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _brandTitle = new() { FontSize = 19, FontWeight = FontWeight.Bold };
     private readonly TextBlock _brandSubtitle = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _statusText = new() { FontSize = 11.5, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _modalBtnLabel = new() { FontSize = 13, FontWeight = FontWeight.Bold };
-    private readonly Button _previewModalBtn = new()
-    {
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-        Padding = new Thickness(14, 11),
-        CornerRadius = new CornerRadius(10)
-    };
 
     private readonly Grid _brandRow = new()
     {
@@ -66,20 +59,17 @@ internal sealed class SidebarPanel : Border
     private readonly List<SidebarItemButton> _navItems = [];
     private bool _isCompact;
 
-    public SidebarPanel(Action<int> onNavigate, Action onSimulateIncoming)
+    public SidebarPanel(Action<int> onNavigate)
     {
         ArgumentNullException.ThrowIfNull(onNavigate);
-        ArgumentNullException.ThrowIfNull(onSimulateIncoming);
         Width = 268;
         Padding = new Thickness(18, 22);
         BorderThickness = new Thickness(0, 0, 1, 0);
         _brandIcon = VectorIconFactory.Create(LucideIconKind.Monitor, 21, Brushes.White);
-        _modalBtnIcon = VectorIconFactory.Create(LucideIconKind.UserCheck, 16, Brushes.White);
         _brandBadge.Child = _brandIcon;
         _statusPill.Child = BuildStatusRow();
-        _previewModalBtn.Click += (_, _) => onSimulateIncoming();
         BuildNavButtons(onNavigate);
-        Child = BuildDockLayout();
+        Child = BuildTopStack();
     }
 
     public void SelectIndex(int index)
@@ -102,7 +92,6 @@ internal sealed class SidebarPanel : Border
         Padding = isCompact ? new Thickness(12, 18) : new Thickness(18, 22);
         _brandTextCol.IsVisible = !isCompact;
         _statusText.IsVisible = !isCompact;
-        _modalBtnLabel.IsVisible = !isCompact;
         _brandRow.ColumnDefinitions = new ColumnDefinitions(isCompact ? "*" : "Auto,*");
         _brandBadge.HorizontalAlignment = isCompact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         _statusRow.ColumnDefinitions = new ColumnDefinitions(isCompact ? "*" : "Auto,*");
@@ -125,8 +114,6 @@ internal sealed class SidebarPanel : Border
         _navItems[2].SetTitle(localizer[CommonKeys.NavSessions]);
         _navItems[3].SetTitle(localizer[CommonKeys.NavSecurity]);
         _navItems[4].SetTitle(localizer[CommonKeys.NavSettings]);
-        _modalBtnLabel.Text = localizer[CommonKeys.ModalPreviewButton];
-        ToolTip.SetTip(_previewModalBtn, localizer[CommonKeys.ModalPreviewButton]);
     }
 
     public void ApplyTheme(ThemeDefinition theme, bool isSessionActive = false)
@@ -142,19 +129,10 @@ internal sealed class SidebarPanel : Border
         _statusPill.BorderBrush = ThemeBrushMap.Resolve(theme, isSessionActive ? ThemeToken.SessionActiveIndicator : ThemeToken.Border);
         _statusDot.Background = ThemeBrushMap.Resolve(theme, isSessionActive ? ThemeToken.SessionActiveIndicator : ThemeToken.Success);
         _statusText.Foreground = ThemeBrushMap.Resolve(theme, isSessionActive ? ThemeToken.TextPrimary : ThemeToken.TextSecondary);
-        StyleNavAndFooter(theme);
-    }
-
-    private void StyleNavAndFooter(ThemeDefinition theme)
-    {
         foreach (var item in _navItems)
         {
             item.ApplyTheme(theme);
         }
-
-        _previewModalBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
-        _modalBtnIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
-        _modalBtnLabel.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
     }
 
     private Grid BuildStatusRow()
@@ -173,19 +151,6 @@ internal sealed class SidebarPanel : Border
         _navItems.Add(new SidebarItemButton(LucideIconKind.History, () => onNavigate(2)));
         _navItems.Add(new SidebarItemButton(LucideIconKind.Shield, () => onNavigate(3)));
         _navItems.Add(new SidebarItemButton(LucideIconKind.Settings, () => onNavigate(4)));
-    }
-
-    private DockPanel BuildDockLayout()
-    {
-        var dock = new DockPanel { LastChildFill = true };
-        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-        btnRow.Children.Add(_modalBtnIcon);
-        btnRow.Children.Add(_modalBtnLabel);
-        _previewModalBtn.Content = btnRow;
-        DockPanel.SetDock(_previewModalBtn, Dock.Bottom);
-        dock.Children.Add(_previewModalBtn);
-        dock.Children.Add(BuildTopStack());
-        return dock;
     }
 
     private StackPanel BuildTopStack()
