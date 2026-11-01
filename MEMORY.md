@@ -86,6 +86,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
+| 2026-11-01 | HEAD | docs | Add README.md | README.md |
 | 2026-11-01 | 0cd4e2c | fix | Wrap session action menu and floating bar, use compact chip labels, and stack stage header below 1180px to eliminate layout overflow | RemoteDesk.Desktop |
 | 2026-11-01 | 12740ca | feat | Add dynamic resolution capture, CAPTUREBLT surface caching, Win32 native cursor shape sync, and hardware special action toolbar | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
 | 2026-11-01 | 55ba886 | feat | Add Win32 SendInput hardware injection, transport input packet loop, full-screen stage toggle, and floating control bar | RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
