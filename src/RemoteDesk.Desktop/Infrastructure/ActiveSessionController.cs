@@ -128,7 +128,7 @@ internal sealed class ActiveSessionController
         var next = GetActiveAccessLevel() == SessionAccessLevel.FullControl ? SessionAccessLevel.ViewOnly : SessionAccessLevel.FullControl;
         _services.ConsentGate.RegisterSession(ActiveSession.Id, next);
         _services.Preferences.SetFlag(CommonKeys.OptionFullControl, next == SessionAccessLevel.FullControl);
-        await WriteAuditIfEnabledAsync(AuditAction.PermissionChanged, ActiveSession, cancellationToken).ConfigureAwait(true);
+        await WriteAuditAsync(AuditAction.PermissionChanged, ActiveSession, next, cancellationToken).ConfigureAwait(true);
         NotifyListeners();
     }
 
@@ -268,14 +268,14 @@ internal sealed class ActiveSessionController
         _services.ConsentGate.Revoke(session.Id);
         _services.SessionIndicator.Deactivate(session.Id);
         await _services.SessionRepository.SaveAsync(session, cancellationToken).ConfigureAwait(true);
-        await WriteAuditIfEnabledAsync(AuditAction.SessionEnded, session, cancellationToken).ConfigureAwait(true);
+        await WriteAuditAsync(AuditAction.ConsentRevoked, session, null, cancellationToken).ConfigureAwait(true);
+        await WriteAuditAsync(AuditAction.SessionEnded, session, null, cancellationToken).ConfigureAwait(true);
     }
 
-    private Task WriteAuditIfEnabledAsync(AuditAction action, SessionRecord session, CancellationToken cancellationToken)
+    private Task WriteAuditAsync(AuditAction action, SessionRecord session, SessionAccessLevel? access, CancellationToken cancellationToken)
     {
-        if (!_services.Preferences.GetFlag(SettingsKeys.SecurityAuditLog, true)) { return Task.CompletedTask; }
-        var entry = new AuditEntry(_services.TimeProvider.GetUtcNow(), action, session.Peer.Id, session.Id);
-        return _services.AuditLog.WriteAsync(entry, cancellationToken);
+        var entry = new AuditEntry(_services.TimeProvider.GetUtcNow(), action, session.Peer.Id, session.Id, access);
+        return _services.AuditLog.WriteAsync(entry, CancellationToken.None);
     }
 
     private void NotifyListeners() => _listeners.ForEach(listener => listener());

@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace RemoteDesk.Security.Pairing;
 
 public sealed record PairingCode
@@ -19,4 +22,12 @@ public sealed record PairingCode
     public DateTimeOffset ExpiresAtUtc { get; }
 
     public bool IsExpired(DateTimeOffset nowUtc) => nowUtc >= ExpiresAtUtc;
+
+    public override string ToString() => $"PairingCode {{ Value = [REDACTED], ExpiresAtUtc = {ExpiresAtUtc:O} }}";
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append(CultureInfo.InvariantCulture, $"Value = [REDACTED], ExpiresAtUtc = {ExpiresAtUtc:O}");
+        return true;
+    }
 }

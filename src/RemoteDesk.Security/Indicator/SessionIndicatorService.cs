@@ -1,27 +1,27 @@
+using System.Collections.Concurrent;
 using RemoteDesk.Domain;
 
 namespace RemoteDesk.Security.Indicator;
 
 internal sealed class SessionIndicatorService : ISessionIndicator
 {
-    public bool IsVisible => ActiveSessionId is not null;
+    private readonly ConcurrentDictionary<SessionId, PeerName> _activeSessions = new();
 
-    public SessionId? ActiveSessionId { get; private set; }
+    public bool IsVisible => !_activeSessions.IsEmpty;
 
-    public PeerName? ActivePeerName { get; private set; }
+    public SessionId? ActiveSessionId =>
+        _activeSessions.IsEmpty ? null : _activeSessions.Keys.FirstOrDefault();
+
+    public PeerName? ActivePeerName =>
+        _activeSessions.IsEmpty ? null : _activeSessions.Values.FirstOrDefault();
 
     public void Activate(SessionId sessionId, PeerName peerName)
     {
-        ActiveSessionId = sessionId;
-        ActivePeerName = peerName;
+        _activeSessions[sessionId] = peerName;
     }
 
     public void Deactivate(SessionId sessionId)
     {
-        if (ActiveSessionId == sessionId)
-        {
-            ActiveSessionId = null;
-            ActivePeerName = null;
-        }
+        _activeSessions.TryRemove(sessionId, out _);
     }
 }

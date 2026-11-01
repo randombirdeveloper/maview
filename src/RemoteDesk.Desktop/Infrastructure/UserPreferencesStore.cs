@@ -88,8 +88,14 @@ internal sealed class UserPreferencesStore
 
     public static string NormalizePeerId(string raw)
     {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return string.Empty;
+        }
+
         var trimmed = raw.Trim();
-        return string.IsNullOrEmpty(trimmed) ? "739 104 825" : trimmed;
+        var digits = new string(trimmed.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length == 9 ? $"{digits[..3]} {digits[3..6]} {digits[6..9]}" : trimmed;
     }
 
     private void SyncLinkedThumbnailFlags(LocaleKey key, bool value)

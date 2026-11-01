@@ -3,42 +3,116 @@ using System.Text;
 
 namespace RemoteDesk.Security.Pairing;
 
-public sealed class PairingCodeValidator(TimeProvider timeProvider, int maxFailedAttempts = 5)
+public sealed class PairingCodeValidator
 {
+    private readonly TimeProvider _timeProvider;
+    private readonly int _maxFailedAttempts;
+    private readonly Lock _sync = new();
     private PairingCode? _activeCode;
     private int _failedAttempts;
+    private DateTimeOffset? _lockedOutUntilUtc;
 
-    public bool IsLockedOut => _failedAttempts >= maxFailedAttempts;
+    public PairingCodeValidator(TimeProvider timeProvider, int maxFailedAttempts = 5)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        if (maxFailedAttempts <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxFailedAttempts), "Max failed attempts must be positive.");
+        }
 
-    public PairingCode? ActiveCode => _activeCode;
+        _timeProvider = timeProvider;
+        _maxFailedAttempts = maxFailedAttempts;
+    }
 
-    public int FailedAttempts => _failedAttempts;
+    public bool IsLockedOut
+    {
+        get
+        {
+            lock (_sync)
+            {
+                if (_lockedOutUntilUtc.HasValue)
+                {
+                    if (_timeProvider.GetUtcNow() >= _lockedOutUntilUtc.Value)
+                    {
+                        _lockedOutUntilUtc = null;
+                        _failedAttempts = 0;
+                        return false;
+                    }
+
+                    return true;
+                }
+
+                return _failedAttempts >= _maxFailedAttempts;
+            }
+        }
+    }
+
+    public PairingCode? ActiveCode
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _activeCode;
+            }
+        }
+    }
+
+    public int FailedAttempts
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _failedAttempts;
+            }
+        }
+    }
 
     public void Issue(PairingCode code)
     {
         ArgumentNullException.ThrowIfNull(code);
-        _activeCode = code;
-        _failedAttempts = 0;
+        lock (_sync)
+        {
+            _activeCode = code;
+            if (!IsLockedOut)
+            {
+                _failedAttempts = 0;
+            }
+        }
     }
 
     public bool TryRedeem(string? candidate)
     {
         var normalized = PairingCodeParser.Normalize(candidate);
-        if (IsLockedOut || _activeCode is null || string.IsNullOrEmpty(normalized))
+        lock (_sync)
         {
-            _failedAttempts++;
-            return false;
-        }
+            if (IsLockedOut || _activeCode is null || string.IsNullOrEmpty(normalized))
+            {
+                RecordFailure();
+                return false;
+            }
 
-        if (_activeCode.IsExpired(timeProvider.GetUtcNow()) || !ConstantTimeEquals(_activeCode.Value, normalized))
+            if (_activeCode.IsExpired(_timeProvider.GetUtcNow()) || !ConstantTimeEquals(_activeCode.Value, normalized))
+            {
+                RecordFailure();
+                return false;
+            }
+
+            _activeCode = null;
+            _failedAttempts = 0;
+            _lockedOutUntilUtc = null;
+            return true;
+        }
+    }
+
+    private void RecordFailure()
+    {
+        _failedAttempts++;
+        if (_failedAttempts >= _maxFailedAttempts)
         {
-            _failedAttempts++;
-            return false;
+            _lockedOutUntilUtc = _timeProvider.GetUtcNow().AddMinutes(5);
         }
-
-        _activeCode = null;
-        _failedAttempts = 0;
-        return true;
     }
 
     private static bool ConstantTimeEquals(string expected, string actual)

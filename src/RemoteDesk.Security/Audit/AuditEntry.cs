@@ -6,4 +6,6 @@ public sealed record AuditEntry(
     DateTimeOffset TimestampUtc,
     AuditAction Action,
     PeerId PeerId,
-    SessionId? SessionId);
+    SessionId? SessionId,
+    SessionAccessLevel? Access = null,
+    string? Reason = null);

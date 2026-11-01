@@ -5,6 +5,7 @@ namespace RemoteDesk.Security.Consent;
 public sealed class UnattendedAccessPolicy
 {
     private readonly HashSet<PeerId> _approvedPeers = [];
+    private readonly Lock _sync = new();
 
     public bool IsEnabled { get; private set; }
 
@@ -14,7 +15,7 @@ public sealed class UnattendedAccessPolicy
 
     public bool RequirePairingCode { get; private set; } = true;
 
-    public bool AllowTrustedPasswordless { get; private set; } = true;
+    public bool AllowTrustedPasswordless { get; private set; }
 
     public bool RequireInteractiveConsent { get; private set; } = true;
 
@@ -25,20 +26,52 @@ public sealed class UnattendedAccessPolicy
             throw new ArgumentException("Unattended access level cannot be None.", nameof(accessLevel));
         }
 
-        IsEnabled = true;
-        DefaultAccessLevel = accessLevel;
+        lock (_sync)
+        {
+            IsEnabled = true;
+            DefaultAccessLevel = accessLevel;
+        }
     }
 
-    public void Disable() => IsEnabled = false;
+    public void Disable()
+    {
+        lock (_sync)
+        {
+            IsEnabled = false;
+        }
+    }
 
-    public void ApprovePeer(PeerId peerId) => _approvedPeers.Add(peerId);
+    public void ApprovePeer(PeerId peerId)
+    {
+        lock (_sync)
+        {
+            _approvedPeers.Add(peerId);
+        }
+    }
 
-    public void RevokePeer(PeerId peerId) => _approvedPeers.Remove(peerId);
+    public void RevokePeer(PeerId peerId)
+    {
+        lock (_sync)
+        {
+            _approvedPeers.Remove(peerId);
+        }
+    }
 
-    public bool IsTrustedPeer(PeerId peerId) => _approvedPeers.Contains(peerId);
+    public bool IsTrustedPeer(PeerId peerId)
+    {
+        lock (_sync)
+        {
+            return _approvedPeers.Contains(peerId);
+        }
+    }
 
-    public bool CanAutoApprove(PeerId peerId) =>
-        !RequireInteractiveConsent || (IsEnabled && _approvedPeers.Contains(peerId));
+    public bool CanAutoApprove(PeerId peerId)
+    {
+        lock (_sync)
+        {
+            return !RequireInteractiveConsent || (IsEnabled && _approvedPeers.Contains(peerId));
+        }
+    }
 
     public void SetLocalPeerId(PeerId localPeerId) => LocalPeerId = localPeerId;
 
@@ -49,28 +82,37 @@ public sealed class UnattendedAccessPolicy
             throw new ArgumentException("Default access level cannot be None.", nameof(defaultAccessLevel));
         }
 
-        RequireInteractiveConsent = requireInteractiveConsent;
-        DefaultAccessLevel = defaultAccessLevel;
+        lock (_sync)
+        {
+            RequireInteractiveConsent = requireInteractiveConsent;
+            DefaultAccessLevel = defaultAccessLevel;
+        }
     }
 
     public void ConfigurePairingPolicy(bool requirePairingCode, bool allowTrustedPasswordless)
     {
-        RequirePairingCode = requirePairingCode;
-        AllowTrustedPasswordless = allowTrustedPasswordless;
+        lock (_sync)
+        {
+            RequirePairingCode = requirePairingCode;
+            AllowTrustedPasswordless = allowTrustedPasswordless;
+        }
     }
 
     public bool RequiresPairingCodeFor(PeerId peerId)
     {
-        if (!RequirePairingCode)
+        lock (_sync)
         {
-            return false;
-        }
+            if (!RequirePairingCode)
+            {
+                return false;
+            }
 
-        if (AllowTrustedPasswordless && _approvedPeers.Contains(peerId))
-        {
-            return false;
-        }
+            if (AllowTrustedPasswordless && _approvedPeers.Contains(peerId))
+            {
+                return false;
+            }
 
-        return true;
+            return true;
+        }
     }
 }

@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | d72610b |
+| Last commit | bb25358 |
 
 ## 2. Module Map
 
@@ -84,6 +84,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
+| 2026-11-01 | bb25358 | fix | Harden security, stateless session handler, concurrent audit log, and secret masking | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Domain, RemoteDesk.Transport, tests/ |
 | 2026-11-01 | d72610b | fix | Remove synthetic demo session seeding, pre-seeded trusted peers, and disable autostart by default | RemoteDesk.Desktop, RemoteDesk.Leak.Tests, scripts/ |
 | 2026-11-01 | 4fe3ace | fix | Preserve embedded spaces in multi-character TextInput while ignoring standalone Spacebar TextInput, and add empty WorkerW overload and tests | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 4fe3ace | fix | Ignore Space (0x20) in OnViewportTextInput to prevent double-injection and skip empty WorkerW desktop overlays in IsCandidateWindowAtPoint | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
