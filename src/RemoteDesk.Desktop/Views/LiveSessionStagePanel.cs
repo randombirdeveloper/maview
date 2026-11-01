@@ -39,11 +39,11 @@ internal sealed class LiveSessionStagePanel : Border
     private readonly TextBlock _idleTitle = new() { FontSize = 18, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _idleDesc = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center };
     private readonly Button _idleConnectBtn = new() { Padding = new Thickness(18, 10), CornerRadius = new CornerRadius(9), HorizontalAlignment = HorizontalAlignment.Center, FontWeight = FontWeight.Bold };
-    private readonly Button _toggleDrawerBtn = new() { Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 4), Focusable = false };
-    private readonly Button _toggleAccessBtn = new() { Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 4), Focusable = false };
-    private readonly Button _snapshotBtn = new() { Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 4), Focusable = false };
-    private readonly Button _disconnectBtn = new() { Padding = new Thickness(14, 7), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 4), Focusable = false };
-    private readonly Button _toggleFullscreenBtn = new() { Padding = new Thickness(12, 7), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 4), Focusable = false };
+    private readonly Button _toggleDrawerBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
+    private readonly Button _toggleAccessBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
+    private readonly Button _snapshotBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
+    private readonly Button _disconnectBtn = new() { Padding = new Thickness(12, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 4), Focusable = false };
+    private readonly Button _toggleFullscreenBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
     private readonly PathIcon _fullscreenIcon;
     private readonly PathIcon _minimizeIcon;
     private readonly Image _screenImage;
@@ -78,7 +78,7 @@ internal sealed class LiveSessionStagePanel : Border
             () => _controller.ToggleScaleMode());
         _pointerCoordinator = new LiveStagePointerCoordinator(controller, _canvasRenderer, _screenViewport, _screenImage, RenderNextFrameAsync, OnInputFeedback, () => OnToggleFullScreen?.Invoke(), () => _isFullScreen);
         _telemetryBadge.Child = _telemetryText;
-        (CornerRadius, Padding, BorderThickness, HorizontalAlignment, VerticalAlignment) = (new CornerRadius(16), new Thickness(18, 16), new Thickness(1), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
+        (CornerRadius, Padding, BorderThickness, HorizontalAlignment, VerticalAlignment, ClipToBounds) = (new CornerRadius(16), new Thickness(18, 16), new Thickness(1), HorizontalAlignment.Stretch, VerticalAlignment.Stretch, true);
         _frameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(28) };
         _frameTimer.Tick += async (_, _) => await RenderNextFrameAsync().ConfigureAwait(true);
         WireStageActions();
@@ -188,17 +188,18 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void UpdateHeaderLayout()
     {
-        var stack = _availableWidth < 860;
+        var stack = _availableWidth < 1180;
         (_headerGrid.ColumnDefinitions, _headerGrid.RowDefinitions) = (new ColumnDefinitions(stack ? "*" : "*,Auto"), new RowDefinitions(stack ? "Auto,Auto" : "Auto"));
         Grid.SetColumn(_headerLeftWrap, 0);
         Grid.SetRow(_headerLeftWrap, 0);
         Grid.SetColumn(_headerActionsWrap, stack ? 0 : 1);
         Grid.SetRow(_headerActionsWrap, stack ? 1 : 0);
+        _headerActionsWrap.Margin = stack ? new Thickness(0, 4, 0, 0) : new Thickness(0);
     }
 
     private void UpdateBodyLayout()
     {
-        var stack = _availableWidth < 740;
+        var stack = _availableWidth < 880;
         _sideDrawer.SetStackedMode(stack);
         var (showDrawer, beside) = (_drawerOpen && _sideDrawer.IsVisible, !stack && _drawerOpen && _sideDrawer.IsVisible);
         (_bodyGrid.ColumnDefinitions, _bodyGrid.RowDefinitions) = (new ColumnDefinitions(beside ? "*,Auto" : "*"), new RowDefinitions(stack && showDrawer ? "*,Auto" : "*"));

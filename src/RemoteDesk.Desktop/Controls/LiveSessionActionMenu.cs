@@ -11,15 +11,15 @@ using RemoteDesk.Theming.Tokens;
 
 namespace RemoteDesk.Desktop.Controls;
 
-internal sealed class LiveSessionActionMenu : StackPanel
+internal sealed class LiveSessionActionMenu : WrapPanel
 {
     private readonly ActiveSessionController _controller;
     private readonly Action<string> _onFeedback;
-    private readonly Button _cadBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Focusable = false };
-    private readonly Button _winDBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Focusable = false };
-    private readonly Button _lockBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Focusable = false };
-    private readonly Button _qualityBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Focusable = false };
-    private readonly Button _scaleBtn = new() { Padding = new Thickness(10, 6), CornerRadius = new CornerRadius(8), Focusable = false };
+    private readonly Button _cadBtn = new() { Padding = new Thickness(8, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
+    private readonly Button _winDBtn = new() { Padding = new Thickness(8, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
+    private readonly Button _lockBtn = new() { Padding = new Thickness(8, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
+    private readonly Button _qualityBtn = new() { Padding = new Thickness(8, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
+    private readonly Button _scaleBtn = new() { Padding = new Thickness(8, 6), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 6, 4), Focusable = false };
     private ILocalizer? _localizer;
 
     public LiveSessionActionMenu(ActiveSessionController controller, Action<string> onFeedback)
@@ -29,7 +29,6 @@ internal sealed class LiveSessionActionMenu : StackPanel
         _controller = controller;
         _onFeedback = onFeedback;
         Orientation = Orientation.Horizontal;
-        Spacing = 6;
         VerticalAlignment = VerticalAlignment.Center;
         WireButtons();
         Children.AddRange([_cadBtn, _winDBtn, _lockBtn, _qualityBtn, _scaleBtn]);
@@ -86,17 +85,25 @@ internal sealed class LiveSessionActionMenu : StackPanel
 
     private void UpdateLabels(ILocalizer localizer)
     {
-        _cadBtn.Content = "Ctrl+Alt+Del";
+        _cadBtn.Content = "CAD";
         ToolTip.SetTip(_cadBtn, localizer[CommonKeys.LiveActionCad]);
         _winDBtn.Content = "Win+D";
         ToolTip.SetTip(_winDBtn, localizer[CommonKeys.LiveActionWinD]);
         _lockBtn.Content = "Win+L";
         ToolTip.SetTip(_lockBtn, localizer[CommonKeys.LiveActionWinL]);
-        _qualityBtn.Content = ResolveQualityText(localizer, _controller.CurrentResolutionProfile);
-        ToolTip.SetTip(_qualityBtn, localizer[CommonKeys.LiveQualityProfile]);
-        _scaleBtn.Content = localizer[_controller.IsOriginalScaleEnabled ? CommonKeys.LiveScaleOriginal : CommonKeys.LiveScaleFit];
-        ToolTip.SetTip(_scaleBtn, localizer[CommonKeys.LiveScaleMode]);
+        _qualityBtn.Content = ResolveShortQualityText(_controller.CurrentResolutionProfile);
+        ToolTip.SetTip(_qualityBtn, $"{localizer[CommonKeys.LiveQualityProfile]}: {ResolveQualityText(localizer, _controller.CurrentResolutionProfile)}");
+        _scaleBtn.Content = _controller.IsOriginalScaleEnabled ? "1:1" : "Fit";
+        ToolTip.SetTip(_scaleBtn, $"{localizer[CommonKeys.LiveScaleMode]}: {localizer[_controller.IsOriginalScaleEnabled ? CommonKeys.LiveScaleOriginal : CommonKeys.LiveScaleFit]}");
     }
+
+    private static string ResolveShortQualityText(CaptureResolutionProfile profile) => profile switch
+    {
+        CaptureResolutionProfile.Native => "1:1",
+        CaptureResolutionProfile.High1080p => "1080p",
+        CaptureResolutionProfile.Balanced720p => "720p",
+        _ => "Auto"
+    };
 
     private static string ResolveQualityText(ILocalizer localizer, CaptureResolutionProfile profile) => profile switch
     {

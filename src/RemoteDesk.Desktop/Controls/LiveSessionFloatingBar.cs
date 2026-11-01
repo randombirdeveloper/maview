@@ -51,6 +51,7 @@ internal sealed class LiveSessionFloatingBar : Border
         HorizontalAlignment = HorizontalAlignment.Center;
         VerticalAlignment = VerticalAlignment.Top;
         Margin = new Thickness(0, 10, 0, 0);
+        MaxWidth = 960;
         IsVisible = false;
         WireButtons();
         BuildHierarchy();
@@ -76,23 +77,22 @@ internal sealed class LiveSessionFloatingBar : Border
     private void BuildHierarchy()
     {
         _telemetryBadge.Child = _telemetryText;
-        var stack = new StackPanel
+        var wrap = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children =
-            {
-                _titleText,
-                _telemetryBadge,
-                _toggleAccessBtn,
-                _cadBtn,
-                _scaleBtn,
-                _toggleDrawerBtn,
-                _toggleFullscreenBtn,
-                _disconnectBtn
-            }
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
         };
-        Child = stack;
+        _titleText.Margin = new Thickness(0, 0, 8, 2);
+        _telemetryBadge.Margin = new Thickness(0, 0, 8, 2);
+        _toggleAccessBtn.Margin = new Thickness(0, 0, 6, 2);
+        _cadBtn.Margin = new Thickness(0, 0, 6, 2);
+        _scaleBtn.Margin = new Thickness(0, 0, 6, 2);
+        _toggleDrawerBtn.Margin = new Thickness(0, 0, 6, 2);
+        _toggleFullscreenBtn.Margin = new Thickness(0, 0, 6, 2);
+        _disconnectBtn.Margin = new Thickness(0, 0, 0, 2);
+        wrap.Children.AddRange([_titleText, _telemetryBadge, _toggleAccessBtn, _cadBtn, _scaleBtn, _toggleDrawerBtn, _toggleFullscreenBtn, _disconnectBtn]);
+        Child = wrap;
     }
 
     public void UpdateInfo(string title, string telemetry, string accessLabel)
@@ -111,21 +111,26 @@ internal sealed class LiveSessionFloatingBar : Border
         _telemetryBadge.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
         _toggleAccessBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
         _toggleAccessBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
+        ToolTip.SetTip(_toggleAccessBtn, localizer[CommonKeys.LiveToggleControl]);
         _cadBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
         _cadBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _cadBtn.Content = "CAD";
+        ToolTip.SetTip(_cadBtn, localizer[CommonKeys.LiveActionCad]);
         _scaleBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
         _scaleBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
-        _scaleBtn.Content = localizer[CommonKeys.LiveScaleMode];
+        _scaleBtn.Content = "Fit / 1:1";
+        ToolTip.SetTip(_scaleBtn, localizer[CommonKeys.LiveScaleMode]);
         _toggleDrawerBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Surface);
         _toggleDrawerBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.TextPrimary);
         _toggleDrawerBtn.Content = localizer[CommonKeys.LiveToggleDrawer];
+        ToolTip.SetTip(_toggleDrawerBtn, localizer[CommonKeys.LiveToggleDrawer]);
         _toggleFullscreenBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.PrimarySubtle);
         _toggleFullscreenBtn.Content = _fullscreenIcon;
         _fullscreenIcon.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.Primary);
         _disconnectBtn.Background = ThemeBrushMap.Resolve(theme, ThemeToken.Danger);
         _disconnectBtn.Foreground = ThemeBrushMap.Resolve(theme, ThemeToken.OnPrimary);
         _disconnectBtn.Content = localizer[CommonKeys.ActionDisconnect];
+        ToolTip.SetTip(_disconnectBtn, localizer[CommonKeys.ActionDisconnect]);
         var fsTooltip = localizer[isFullScreen ? CommonKeys.LiveExitFullScreen : CommonKeys.LiveFullScreen];
         ToolTip.SetTip(_toggleFullscreenBtn, fsTooltip);
         AutomationProperties.SetName(_toggleFullscreenBtn, fsTooltip);

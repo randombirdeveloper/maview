@@ -73,7 +73,7 @@ internal sealed class ConnectWorkspacePanel : StackPanel
 
     public void ApplyResponsiveLayout(double availableWidth)
     {
-        if (availableWidth < 680)
+        if (availableWidth < 780)
         {
             _topCardsGrid.ColumnDefinitions = new ColumnDefinitions("*");
             _topCardsGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
