@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 40166cc |
+| Last commit | 69c3da2 |
 
 ## 2. Module Map
 
@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-11-01 | pending | feat | Add WebSocket signaling, TLS 1.3, ciphertext relay bridge, and full Go test suite | backend/ |
+| 2026-11-01 | pending | feat | Add WebSocket signaling client with TLS 1.3 support, envelope DTO, and tests | RemoteDesk.Transport, RemoteDesk.Leak.Tests |
+| 2026-11-01 | 69c3da2 | feat | Add WebSocket signaling, TLS 1.3, ciphertext relay bridge, and full Go test suite | backend/ |
 | 2026-11-01 | 40166cc | fix | Add directional HKDF AES-GCM session encryption, frame sequence validation, and codec bounds | RemoteDesk.Transport, RemoteDesk.Leak.Tests |
 | 2026-11-01 | bb25358 | fix | Harden security, stateless session handler, concurrent audit log, and secret masking | RemoteDesk.Application, RemoteDesk.Security, RemoteDesk.Domain, RemoteDesk.Transport, tests/ |
 | 2026-11-01 | d72610b | fix | Remove synthetic demo session seeding, pre-seeded trusted peers, and disable autostart by default | RemoteDesk.Desktop, RemoteDesk.Leak.Tests, scripts/ |
