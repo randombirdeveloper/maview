@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -192,6 +193,10 @@ internal sealed class ActiveSessionBanner : Border
         _accessText.Text = localizer[isFull ? SecurityKeys.AccessFullControl : SecurityKeys.AccessViewOnly];
         ToolTip.SetTip(_accessBadge, localizer[CommonKeys.LiveToggleControl]);
         ToolTip.SetTip(_collapseBtn, localizer[CommonKeys.LiveToggleDrawer]);
+        AutomationProperties.SetName(_accessBadge, localizer[isFull ? SecurityKeys.AccessFullControl : SecurityKeys.AccessViewOnly]);
+        AutomationProperties.SetName(_collapseBtn, localizer[CommonKeys.LiveToggleDrawer]);
+        AutomationProperties.SetName(_openStageBtn, localizer[CommonKeys.LiveOpenStage]);
+        AutomationProperties.SetName(_disconnectBtn, localizer[CommonKeys.ActionDisconnect]);
         _openStageBtn.Content = localizer[CommonKeys.LiveOpenStage];
         _disconnectBtn.Content = localizer[CommonKeys.ActionDisconnect];
     }

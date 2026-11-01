@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
@@ -56,6 +57,7 @@ internal sealed class SidebarItemButton : Border
     {
         _title.Text = text;
         ToolTip.SetTip(this, text);
+        AutomationProperties.SetName(this, text);
     }
 
     public void SetCompactMode(bool isCompact)

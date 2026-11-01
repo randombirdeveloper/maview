@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -211,6 +212,7 @@ internal sealed class MainWindow : Window
         _pageTitle.Text = ResolveActiveTabTitle(loc);
         _pageSubtitle.Text = loc[CommonKeys.AppSubtitle];
         ToolTip.SetTip(_quickPaletteBtn, loc[RemoteDesk.Localization.Keys.SettingsKeys.ThemeStudioButton]);
+        AutomationProperties.SetName(_quickPaletteBtn, loc[RemoteDesk.Localization.Keys.SettingsKeys.ThemeStudioButton]);
         _sidebar.ApplyLocalization(loc, isActive);
         _connectPanel.ApplyLocalization(loc);
         _liveStagePanel.ApplyLocalization(loc);
