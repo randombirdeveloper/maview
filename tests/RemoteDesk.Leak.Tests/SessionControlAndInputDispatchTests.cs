@@ -51,11 +51,18 @@ public sealed class SessionControlAndInputDispatchTests
         AvaloniaKeyMapper.ResolveCharacterCode(Key.OemSemicolon, KeyModifiers.None, "ş").ShouldBe('ş');
         AvaloniaKeyMapper.ResolveCharacterCode(Key.C, KeyModifiers.Control, "c").ShouldBe(0);
         AvaloniaKeyMapper.ResolveCharacterCode(Key.Q, KeyModifiers.Control | KeyModifiers.Alt, "@").ShouldBe('@');
+        AvaloniaKeyMapper.ToVirtualKey(Key.OemBackslash).ShouldBe(0xE2);
+        AvaloniaKeyMapper.ShouldDeferToTextInput(Key.OemOpenBrackets, KeyModifiers.None).ShouldBeTrue();
+        AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Q, KeyModifiers.Control | KeyModifiers.Alt, "@").ShouldBeTrue();
+        AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Return, KeyModifiers.None).ShouldBeFalse();
+        AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Tab, KeyModifiers.None).ShouldBeFalse();
+        AvaloniaKeyMapper.ShouldDeferToTextInput(Key.Back, KeyModifiers.None).ShouldBeFalse();
+        AvaloniaKeyMapper.ShouldDeferToTextInput(Key.C, KeyModifiers.Control, "c").ShouldBeFalse();
         ActiveSessionWidgetWindow.CalculateBottomRightPosition((-1920, 0, 1920, 1040), (352, 142), 18).ShouldBe((-370, 880));
     }
 
     [Fact]
-    public void DispatchKeyboardEvent_RealWin32EditControl_TypesShiftedTurkishBackspaceAndCtrlWithoutDuplication()
+    public void DispatchKeyboardEvent_RealWin32EditControl_TypesShiftedTurkishBackspaceEnterTabAndAltGrWithoutDuplication()
     {
         if (!OperatingSystem.IsWindows()) { return; }
         var (parentHwnd, editHwnd) = CreateHiddenEditHost();
@@ -63,9 +70,54 @@ public sealed class SessionControlAndInputDispatchTests
         {
             editHwnd.ShouldNotBe(IntPtr.Zero);
             SendTypingSequence(editHwnd);
-            PumpPendingMessages();
+            var queuedKeyDowns = PumpAndCountKeyDowns();
             var text = ReadEditControlText(editHwnd);
-            text.ShouldBe("Meİğüşöç!");
+
+            queuedKeyDowns.ShouldContain(0x09);
+            queuedKeyDowns.ShouldContain(0x0D);
+            text.ShouldBe("Meİğüşöç!\t@\r\nOk");
+        }
+        finally
+        {
+            if (parentHwnd != IntPtr.Zero) { _ = DestroyWindow(parentHwnd); }
+        }
+    }
+
+    [Fact]
+    public void Win32InputNative_ShellProtectionNonClientDoubleClickActivationAndScreenDimensions_WorkConsistently()
+    {
+        if (!OperatingSystem.IsWindows()) { return; }
+        RemoteDesk.Capture.Win32ScreenCaptureNative.GetScreenDimensions().ShouldBe(Win32InputNative.GetScreenDimensions());
+        Win32InputNative.IsShellClassName("Progman").ShouldBeTrue();
+        Win32InputNative.IsShellClassName("WorkerW").ShouldBeTrue();
+        Win32InputNative.IsShellClassName("Shell_TrayWnd").ShouldBeTrue();
+        Win32InputNative.IsShellClassName("Notepad").ShouldBeFalse();
+        Win32InputNative.IsDesktopOrShellWindow(GetDesktopWindow()).ShouldBeTrue();
+        Win32InputNative.TryGetWindowOrigin(GetDesktopWindow(), out _).ShouldBeFalse();
+        Win32InputNative.TryDispatchWindowCommand(GetDesktopWindow(), Win32InputNative.HtClose).ShouldBeFalse();
+        Win32InputNative.IsNonClientInteractiveHit(Win32InputNative.HtVScroll).ShouldBeTrue();
+        Win32InputNative.IsNonClientInteractiveHit(Win32InputNative.HtMenu).ShouldBeTrue();
+        Win32InputNative.IsNonClientInteractiveHit(Win32InputNative.HtClient).ShouldBeFalse();
+        VerifyMouseActivationNonClientAndDoubleClickMessages();
+    }
+
+    private static void VerifyMouseActivationNonClientAndDoubleClickMessages()
+    {
+        var (parentHwnd, editHwnd) = CreateHiddenEditHost();
+        try
+        {
+            Win32InputNative.HasDoubleClickClassStyle(editHwnd).ShouldBeTrue();
+            Win32InputNative.ActivateTargetControl(parentHwnd, editHwnd);
+            Win32InputNative.PostNonClientMouseMessage(editHwnd, (120, 80), (Win32InputNative.WmNcLButtonDown, Win32InputNative.HtVScroll));
+            Win32InputNative.PostNonClientMouseMessage(editHwnd, (120, 80), (Win32InputNative.WmNcLButtonUp, Win32InputNative.HtVScroll));
+            Win32InputNative.PostClientDoubleClick(editHwnd, (20, 20));
+            var messages = DrainPostedMessages();
+
+            messages.ShouldContain(Win32InputNative.WmMouseActivate);
+            messages.ShouldContain(Win32InputNative.WmSetCursor);
+            messages.ShouldContain(Win32InputNative.WmNcLButtonDown);
+            messages.ShouldContain(Win32InputNative.WmNcLButtonUp);
+            messages.ShouldContain(Win32InputNative.WmLButtonDblClk);
         }
         finally
         {
@@ -86,6 +138,18 @@ public sealed class SessionControlAndInputDispatchTests
         }
 
         Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x31) { ActionKind = InputActionKind.KeyDown }, (true, false));
+        AppendTabAltGrEnterAndSuffix(editHwnd);
+    }
+
+    private static void AppendTabAltGrEnterAndSuffix(IntPtr editHwnd)
+    {
+        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x09) { ActionKind = InputActionKind.KeyDown }, (false, false));
+        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x09) { ActionKind = InputActionKind.KeyUp }, (false, false));
+        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0) { ActionKind = InputActionKind.KeyDown, CharacterCode = '@' }, (false, true));
+        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x0D) { ActionKind = InputActionKind.KeyDown }, (false, false));
+        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x0D) { ActionKind = InputActionKind.KeyUp }, (false, false));
+        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x4F) { ActionKind = InputActionKind.KeyDown }, (true, false));
+        Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x4B) { ActionKind = InputActionKind.KeyDown }, (false, false));
         Win32InputNative.DispatchKeyboardEvent(editHwnd, new InputEvent(0, 0, 0x43) { ActionKind = InputActionKind.KeyDown }, (false, true));
     }
 
@@ -97,13 +161,28 @@ public sealed class SessionControlAndInputDispatchTests
         return (parent, edit);
     }
 
-    private static void PumpPendingMessages()
+    private static List<int> PumpAndCountKeyDowns()
     {
+        var keyDowns = new List<int>();
         while (PeekMessageW(out var msg, IntPtr.Zero, 0, 0, PmRemove))
         {
+            if (msg.Message == Win32InputNative.WmKeyDown) { keyDowns.Add((int)msg.WParam.ToInt64()); }
             _ = TranslateMessage(ref msg);
             _ = DispatchMessageW(ref msg);
         }
+
+        return keyDowns;
+    }
+
+    private static List<uint> DrainPostedMessages()
+    {
+        var messages = new List<uint>();
+        while (PeekMessageW(out var msg, IntPtr.Zero, 0, 0, PmRemove))
+        {
+            messages.Add(msg.Message);
+        }
+
+        return messages;
     }
 
     private static string ReadEditControlText(IntPtr hwnd)
@@ -124,6 +203,9 @@ public sealed class SessionControlAndInputDispatchTests
         public int PtX;
         public int PtY;
     }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern IntPtr GetDesktopWindow();
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern IntPtr CreateWindowExW(int exStyle, string className, string windowName, int style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);

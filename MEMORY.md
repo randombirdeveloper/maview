@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 6e63271 |
+| Last commit | 3317baf |
 
 ## 2. Module Map
 
@@ -84,7 +84,8 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-11-01 | pending | fix | Fix primary excluded window Z-order retention, PointerMove focus preservation, WM_CHAR/TranslateMessage duplication, shifted/Turkish/Ctrl key dispatch, duplicate in-window banner, and widget drag pinning | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-11-01 | 3317baf | fix | Defer printable KeyDown to TextInput, send WM_KEYDOWN+WM_CHAR for Enter/Tab/Back, guard desktop/shell Z-order, dispatch non-client/double-click/mouse-activate messages, and align DPI screen bounds | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
+| 2026-11-01 | d35944c | fix | Fix primary excluded window Z-order retention, PointerMove focus preservation, WM_CHAR/TranslateMessage duplication, shifted/Turkish/Ctrl key dispatch, duplicate in-window banner, and widget drag pinning | RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 6e63271 | feat | Add OS-level bottom-right floating ActiveSessionWidgetWindow, separate full-page Session Control workspace tab, 16:9 letterbox coordinate mapping, and Win32 target control focus/numpad/OEM key injection | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, locales/, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 72e0075 | fix | Fix ChildWindowFromPointEx x64 ABI signature, Avalonia-to-Win32 VK/WM_CHAR key mapping, non-client titlebar syscommands & Z-order promotion, dirty-row overlay restore, and IFrameSource exclusion encapsulation | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 7bfaa47 | feat | Add TeamViewer-style bottom-right connected peer widget, 1280x720 HD live remote stage with self-capture exclusion, 0ms local cursor/drag overlay, and Win32 background window mouse/drag/wheel/key input dispatch | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Desktop, RemoteDesk.Localization, locales/, RemoteDesk.Leak.Tests |

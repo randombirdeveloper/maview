@@ -20,6 +20,29 @@ internal static class Win32ScreenCaptureNative
         hWnd != IntPtr.Zero &&
         SetWindowDisplayAffinity(hWnd, exclude ? WdaExcludeFromCapture : WdaNone);
 
+    public static (int Width, int Height) GetScreenDimensions()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return (SimulatedDesktopFrameSource.LiveWidth, SimulatedDesktopFrameSource.LiveHeight);
+        }
+
+        var hdcScreen = GetDC(IntPtr.Zero);
+        if (hdcScreen == IntPtr.Zero)
+        {
+            return (Math.Max(1, GetSystemMetrics(SmCxScreen)), Math.Max(1, GetSystemMetrics(SmCyScreen)));
+        }
+
+        try
+        {
+            return ResolveScreenDimensions(hdcScreen);
+        }
+        finally
+        {
+            _ = ReleaseDC(IntPtr.Zero, hdcScreen);
+        }
+    }
+
     public static bool TryCaptureBgra32(Span<byte> destination, int width, int height)
     {
         if (width <= 0 || height <= 0 || destination.Length < width * height * 4)
@@ -46,8 +69,8 @@ internal static class Win32ScreenCaptureNative
     }
 
     private static (int Width, int Height) ResolveScreenDimensions(IntPtr hdcScreen) =>
-        (Math.Max(GetDeviceCaps(hdcScreen, DesktopHorzRes), GetSystemMetrics(SmCxScreen)),
-         Math.Max(GetDeviceCaps(hdcScreen, DesktopVertRes), GetSystemMetrics(SmCyScreen)));
+        (Math.Max(1, Math.Max(GetDeviceCaps(hdcScreen, DesktopHorzRes), GetSystemMetrics(SmCxScreen))),
+         Math.Max(1, Math.Max(GetDeviceCaps(hdcScreen, DesktopVertRes), GetSystemMetrics(SmCyScreen))));
 
     private static bool CaptureFromScreenDc(
         IntPtr hdcScreen,

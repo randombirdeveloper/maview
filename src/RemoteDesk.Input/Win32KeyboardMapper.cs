@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace RemoteDesk.Input;
 
 internal static class Win32KeyboardMapper
@@ -31,7 +33,7 @@ internal static class Win32KeyboardMapper
             return true;
         }
 
-        if (vkCode is 0x08 or 0x09 or 0x0D or 0x20)
+        if (vkCode is 0x08 or 0x20)
         {
             charCode = vkCode;
             return true;
@@ -39,6 +41,21 @@ internal static class Win32KeyboardMapper
 
         charCode = shiftPressed ? MapShiftedPunctuation(vkCode) : MapUnshiftedPunctuation(vkCode);
         return charCode != 0;
+    }
+
+    public static int ResolveEventCharCode(InputEvent inputEvent, bool shiftPressed) =>
+        inputEvent.CharacterCode > 0
+            ? inputEvent.CharacterCode
+            : (TryMapVirtualKeyToChar(inputEvent.KeyCode, shiftPressed, out var mapped) ? mapped : 0);
+
+    public static IntPtr BuildKeyMessageLParam(int vkCode, bool isDown)
+    {
+        var scanCode = OperatingSystem.IsWindows() && vkCode > 0
+            ? (int)(MapVirtualKeyW((uint)vkCode, 0) & 0xFF)
+            : 0;
+        var extFlag = vkCode is (>= 0x21 and <= 0x28) or 0x2D or 0x2E ? (1 << 24) : 0;
+        var upFlags = isDown ? 0 : unchecked((int)0xC0000000);
+        return new IntPtr(1 | (scanCode << 16) | extFlag | upFlags);
     }
 
     public static bool TryResolveCtrlCommand(
@@ -113,4 +130,7 @@ internal static class Win32KeyboardMapper
             0xDE => shifted ? '"' : '\'',
             _ => 0
         };
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    private static extern uint MapVirtualKeyW(uint uCode, uint uMapType);
 }

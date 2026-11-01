@@ -7,6 +7,7 @@ internal sealed class Win32DesktopInputDispatcher
     private IntPtr _dragWindow;
     private IntPtr _activeControl;
     private IntPtr _focusedControl;
+    private int _activeNonClientHit;
     private bool _isShiftDown;
     private bool _isCtrlDown;
     private (int X, int Y) _dragStartScreen;
@@ -38,6 +39,7 @@ internal sealed class Win32DesktopInputDispatcher
         _dragWindow = IntPtr.Zero;
         _activeControl = IntPtr.Zero;
         _focusedControl = IntPtr.Zero;
+        _activeNonClientHit = 0;
         _isShiftDown = false;
         _isCtrlDown = false;
     }
@@ -184,8 +186,22 @@ internal sealed class Win32DesktopInputDispatcher
 
         _dragWindow = IntPtr.Zero;
         SelectActiveControl(rootHwnd, Win32InputNative.ResolveChildControl(rootHwnd, screenPt));
+        if (TryDispatchNonClientLeftDown(rootHwnd, hitCode, screenPt)) { return; }
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmMouseMove, IntPtr.Zero));
         Win32InputNative.PostClientMouseMessage(_activeControl, screenPt, (Win32InputNative.WmLButtonDown, Win32InputNative.MkLButton));
+    }
+
+    private bool TryDispatchNonClientLeftDown(IntPtr rootHwnd, int rootHit, (int X, int Y) screenPt)
+    {
+        var targetHit = Win32InputNative.HitTestWindow(_activeControl, screenPt);
+        var (ncTarget, ncHit) = Win32InputNative.IsNonClientInteractiveHit(targetHit)
+            ? (_activeControl, targetHit)
+            : (Win32InputNative.IsNonClientInteractiveHit(rootHit) ? (rootHwnd, rootHit) : (IntPtr.Zero, 0));
+        if (ncTarget == IntPtr.Zero) { _activeNonClientHit = 0; return false; }
+        _activeControl = ncTarget;
+        _activeNonClientHit = ncHit;
+        Win32InputNative.PostNonClientMouseMessage(ncTarget, screenPt, (Win32InputNative.WmNcLButtonDown, ncHit));
+        return true;
     }
 
     private void HandleLeftDrag((int X, int Y) screenPt)
@@ -218,6 +234,12 @@ internal sealed class Win32DesktopInputDispatcher
         var target = _activeControl != IntPtr.Zero
             ? _activeControl
             : Win32InputNative.ResolveTargetControl(_primaryExcludedHwnd, screenPt);
+        if (_activeNonClientHit > 0)
+        {
+            Win32InputNative.PostNonClientMouseMessage(target, screenPt, (Win32InputNative.WmNcLButtonUp, _activeNonClientHit));
+            _activeNonClientHit = 0;
+        }
+
         Win32InputNative.PostClientMouseMessage(
             target,
             screenPt,
@@ -226,6 +248,7 @@ internal sealed class Win32DesktopInputDispatcher
 
     private void HandleDoubleClick(IntPtr rootHwnd, IntPtr target, (int X, int Y) screenPt)
     {
+        Win32InputNative.PromoteWindowBehindExcluded(rootHwnd, _primaryExcludedHwnd);
         if (Win32InputNative.HitTestWindow(rootHwnd, screenPt) == Win32InputNative.HtCaption)
         {
             Win32InputNative.ToggleWindowMaximize(rootHwnd);
@@ -233,9 +256,6 @@ internal sealed class Win32DesktopInputDispatcher
         }
 
         SelectActiveControl(rootHwnd, target);
-        Win32InputNative.PostClientMouseMessage(
-            target,
-            screenPt,
-            (Win32InputNative.WmLButtonDblClk, Win32InputNative.MkLButton));
+        Win32InputNative.PostClientDoubleClick(target, screenPt);
     }
 }

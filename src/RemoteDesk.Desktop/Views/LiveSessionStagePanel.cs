@@ -124,7 +124,7 @@ internal sealed class LiveSessionStagePanel : Border
         _screenViewport.PointerReleased += OnViewportPointerReleased;
         _screenViewport.PointerWheelChanged += (_, e) => { e.Handled = true; _ = _controller.TryInjectPointer(MapPointerToLiveCoords(e), InputActionKind.MouseWheel, (int)(e.Delta.Y * 120)); ScheduleFollowUpFrame(); };
         _screenViewport.KeyDown += OnViewportKeyDown;
-        _screenViewport.KeyUp += (_, e) => { _ = _controller.TryInjectKey(AvaloniaKeyMapper.ToVirtualKey(e.Key), isKeyDown: false, (0, e.KeyModifiers.HasFlag(KeyModifiers.Shift), AvaloniaKeyMapper.IsCtrlShortcut(e.KeyModifiers))); e.Handled = true; };
+        _screenViewport.KeyUp += (_, e) => { if (!AvaloniaKeyMapper.ShouldDeferToTextInput(e.Key, e.KeyModifiers, e.KeySymbol)) { _ = _controller.TryInjectKey(AvaloniaKeyMapper.ToVirtualKey(e.Key), isKeyDown: false, (0, e.KeyModifiers.HasFlag(KeyModifiers.Shift), AvaloniaKeyMapper.IsCtrlShortcut(e.KeyModifiers))); e.Handled = true; } };
         _screenViewport.TextInput += OnViewportTextInput;
     }
 
@@ -255,11 +255,11 @@ internal sealed class LiveSessionStagePanel : Border
 
     private void OnViewportKeyDown(object? sender, KeyEventArgs e)
     {
-        var (vk, ch, ctrl) = (AvaloniaKeyMapper.ToVirtualKey(e.Key), AvaloniaKeyMapper.ResolveCharacterCode(e.Key, e.KeyModifiers, e.KeySymbol), AvaloniaKeyMapper.IsCtrlShortcut(e.KeyModifiers));
-        if (vk > 0 || ch > 0) { _ = _controller.TryInjectKey(vk, isKeyDown: true, (ch, e.KeyModifiers.HasFlag(KeyModifiers.Shift), ctrl)); }
-        (_lastKeyName, _state.Mode) = (ch >= 0x20 ? ((char)ch).ToString() : e.Key.ToString(), 1);
+        if (AvaloniaKeyMapper.ShouldDeferToTextInput(e.Key, e.KeyModifiers, e.KeySymbol)) { return; }
+        var (vk, ctrl) = (AvaloniaKeyMapper.ToVirtualKey(e.Key), AvaloniaKeyMapper.IsCtrlShortcut(e.KeyModifiers));
+        if (vk > 0) { _ = _controller.TryInjectKey(vk, isKeyDown: true, (0, e.KeyModifiers.HasFlag(KeyModifiers.Shift), ctrl)); }
+        (_lastKeyName, _state.Mode, e.Handled) = (e.Key.ToString(), 1, e.Key != Key.None);
         if (_localizer is not null) { UpdateFeedbackLabel(_localizer); }
-        if (ch > 0 || e.Key != Key.None) { e.Handled = true; }
         ScheduleFollowUpFrame();
     }
 

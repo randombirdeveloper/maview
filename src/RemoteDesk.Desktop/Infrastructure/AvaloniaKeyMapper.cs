@@ -31,6 +31,34 @@ internal static class AvaloniaKeyMapper
     public static bool IsCtrlShortcut(KeyModifiers modifiers) =>
         modifiers.HasFlag(KeyModifiers.Control) && !modifiers.HasFlag(KeyModifiers.Alt);
 
+    public static bool ShouldDeferToTextInput(Key key, KeyModifiers modifiers, string? keySymbol = null)
+    {
+        if (IsCtrlShortcut(modifiers) ||
+            (modifiers.HasFlag(KeyModifiers.Alt) && !modifiers.HasFlag(KeyModifiers.Control)) ||
+            modifiers.HasFlag(KeyModifiers.Meta))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(keySymbol) && keySymbol.Length == 1 &&
+            keySymbol[0] >= 0x20 && keySymbol[0] != 0x7F)
+        {
+            return true;
+        }
+
+        return IsPrintableKey(key);
+    }
+
+    public static bool IsPrintableKey(Key key) =>
+        key is (>= Key.A and <= Key.Z) or
+        (>= Key.D0 and <= Key.D9) or
+        (>= Key.NumPad0 and <= Key.NumPad9) or
+        Key.Multiply or Key.Add or Key.Subtract or Key.Decimal or Key.Divide or
+        Key.Space or
+        Key.OemSemicolon or Key.OemPlus or Key.OemComma or Key.OemMinus or
+        Key.OemPeriod or Key.OemQuestion or Key.OemTilde or Key.OemOpenBrackets or
+        Key.OemPipe or Key.OemCloseBrackets or Key.OemQuotes or Key.Oem8 or Key.OemBackslash;
+
     public static int ResolveCharacterCode(Key key, KeyModifiers modifiers, string? keySymbol = null)
     {
         if (IsCtrlShortcut(modifiers) ||
@@ -131,6 +159,7 @@ internal static class AvaloniaKeyMapper
             Key.OemPipe => 0xDC,
             Key.OemCloseBrackets => 0xDD,
             Key.OemQuotes => 0xDE,
+            Key.OemBackslash => 0xE2,
             Key.LeftShift or Key.RightShift => 0x10,
             Key.LeftCtrl or Key.RightCtrl => 0x11,
             Key.LeftAlt or Key.RightAlt => 0x12,
