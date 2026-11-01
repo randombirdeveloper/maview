@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 55ba886 |
+| Last commit | 12740ca |
 
 ## 2. Module Map
 
@@ -86,7 +86,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-11-01 | HEAD | feat | Add dynamic resolution capture, CAPTUREBLT surface caching, Win32 native cursor shape sync, and hardware special action toolbar | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
+| 2026-11-01 | 12740ca | feat | Add dynamic resolution capture, CAPTUREBLT surface caching, Win32 native cursor shape sync, and hardware special action toolbar | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
 | 2026-11-01 | 55ba886 | feat | Add Win32 SendInput hardware injection, transport input packet loop, full-screen stage toggle, and floating control bar | RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
 | 2026-11-01 | 1d9a254 | feat | Add accessible automation names for icon buttons and navigation elements | RemoteDesk.Desktop |
 | 2026-11-01 | 61ce793 | fix | Harden SQLite repository with WAL mode, busy timeout, reverse-chronological order, and coalesce upsert | RemoteDesk.Infrastructure |
