@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 61ce793 |
+| Last commit | 1d9a254 |
 
 ## 2. Module Map
 
@@ -84,7 +84,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
-| 2026-11-01 | pending | feat | Add accessible automation names for icon buttons and navigation elements | RemoteDesk.Desktop |
+| 2026-11-01 | 1d9a254 | feat | Add accessible automation names for icon buttons and navigation elements | RemoteDesk.Desktop |
 | 2026-11-01 | 61ce793 | fix | Harden SQLite repository with WAL mode, busy timeout, reverse-chronological order, and coalesce upsert | RemoteDesk.Infrastructure |
 | 2026-11-01 | 6bf68b1 | feat | Add WebSocket signaling client with TLS 1.3 support, envelope DTO, and tests | RemoteDesk.Transport, RemoteDesk.Leak.Tests |
 | 2026-11-01 | 69c3da2 | feat | Add WebSocket signaling, TLS 1.3, ciphertext relay bridge, and full Go test suite | backend/ |
