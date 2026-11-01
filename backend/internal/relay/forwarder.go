@@ -2,8 +2,10 @@ package relay
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"sync"
 )
 
@@ -29,21 +31,36 @@ func (r *CiphertextRelay) PipeBidirectional(ctx context.Context, left io.ReadWri
 	if left == nil || right == nil {
 		return fmt.Errorf("relay streams: %w", ErrNilStream)
 	}
+	subCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go r.watchContext(subCtx, left, right)
 	var wg sync.WaitGroup
 	errCh := make(chan error, 2)
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
 		errCh <- r.copyStream(right, left)
+		cancel()
 	}()
 	go func() {
 		defer wg.Done()
 		errCh <- r.copyStream(left, right)
+		cancel()
 	}()
 	wg.Wait()
 	close(errCh)
+	return r.drainErrors(errCh)
+}
+
+func (r *CiphertextRelay) watchContext(ctx context.Context, left any, right any) {
+	<-ctx.Done()
+	closeIfPossible(left)
+	closeIfPossible(right)
+}
+
+func (r *CiphertextRelay) drainErrors(errCh <-chan error) error {
 	for err := range errCh {
-		if err != nil {
+		if err != nil && !errors.Is(err, net.ErrClosed) && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrClosedPipe) {
 			return fmt.Errorf("relay pipe: %w", err)
 		}
 	}
@@ -59,4 +76,10 @@ func (r *CiphertextRelay) copyStream(dst io.Writer, src io.Reader) error {
 	}()
 	_, err := io.CopyBuffer(dst, src, buf)
 	return err
+}
+
+func closeIfPossible(stream any) {
+	if closer, ok := stream.(io.Closer); ok {
+		_ = closer.Close()
+	}
 }

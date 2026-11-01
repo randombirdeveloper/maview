@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+type IssueRequest struct {
+	PeerID  string
+	RawCode string
+	TTL     time.Duration
+}
+
 type hashedTicket struct {
 	digest    [32]byte
 	expiresAt time.Time
@@ -28,15 +34,15 @@ func NewPairingStore(maxRetries int) *PairingStore {
 	}
 }
 
-func (s *PairingStore) Issue(ctx context.Context, peerID string, rawCode string, ttl time.Duration) error {
+func (s *PairingStore) Issue(ctx context.Context, req IssueRequest) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("issue pairing code: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.tickets[peerID] = hashedTicket{
-		digest:    sha256.Sum256([]byte(rawCode)),
-		expiresAt: time.Now().UTC().Add(ttl),
+	s.tickets[req.PeerID] = hashedTicket{
+		digest:    sha256.Sum256([]byte(req.RawCode)),
+		expiresAt: time.Now().UTC().Add(req.TTL),
 		attempts:  0,
 	}
 	return nil

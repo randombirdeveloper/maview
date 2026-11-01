@@ -26,10 +26,11 @@ func main() {
 		logger.Error("failed to load configuration", "err", err)
 		os.Exit(1)
 	}
-	reg := registry.NewPeerRegistry()
-	pair := pairing.NewPairingStore(5)
-	hub := signaling.NewHub(64)
-	srv := httpapi.NewServer(cfg, reg, pair, hub)
+	srv := httpapi.NewServer(cfg, httpapi.ServerServices{
+		Registry: registry.NewPeerRegistry(),
+		Pairing:  pairing.NewPairingStore(5),
+		Hub:      signaling.NewHub(64),
+	})
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go func() {

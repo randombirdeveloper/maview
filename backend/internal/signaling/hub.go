@@ -54,6 +54,12 @@ func (h *Hub) Dequeue(ctx context.Context, peerID string) (Envelope, error) {
 	}
 }
 
+func (h *Hub) Unregister(peerID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.mailboxes, peerID)
+}
+
 func (h *Hub) ensureMailbox(peerID string) chan Envelope {
 	h.mu.Lock()
 	defer h.mu.Unlock()
