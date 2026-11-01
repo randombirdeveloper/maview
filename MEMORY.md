@@ -22,7 +22,7 @@ Rules for this file:
 | Default theme | Dark Gray background, Red primary |
 | Backend | Go 1.25 signaling and ciphertext relay |
 | Last updated | 2026-11-01 |
-| Last commit | 9234582 |
+| Last commit | f596d31 |
 
 ## 2. Module Map
 
@@ -86,6 +86,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
+| 2026-11-01 | f596d31 | feat | Add in-app screenshot generator and capture high-resolution desktop UI showcases | RemoteDesk.Desktop, README.md, docs/screenshots/ |
 | 2026-11-01 | 9234582 | docs | Enhance README.md with visual showcase, tech stack, modular architecture, and quick start guide | README.md, docs/ |
 | 2026-11-01 | f99973d | docs | Add README.md | README.md |
 | 2026-11-01 | 0cd4e2c | fix | Wrap session action menu and floating bar, use compact chip labels, and stack stage header below 1180px to eliminate layout overflow | RemoteDesk.Desktop |

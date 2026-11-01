@@ -212,6 +212,8 @@ internal sealed class MainWindow : Window
         RefreshAll();
     }
 
+    public void SelectTab(int index) => SwitchTab(index);
+
     private async void ReconnectFromHistory(SessionRecord session)
     {
         var started = await _sessionController.StartOutgoingAsync(session.Peer.Id.Value, session.Peer.Name.Value, CancellationToken.None).ConfigureAwait(true);

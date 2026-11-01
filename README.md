@@ -38,6 +38,9 @@ Unlike legacy remote desktop utilities, Maview enforces strict architectural gua
 ### Security Center, Unattended Access & Audit Trail
 ![Security Dashboard Preview](docs/screenshots/security-preview.png)
 
+### Session History & Remote Workstations Catalog
+![Session History Catalog Preview](docs/screenshots/history-preview.png)
+
 ---
 
 ## 🏛️ System Architecture & Modular Design

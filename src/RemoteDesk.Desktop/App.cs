@@ -29,12 +29,16 @@ internal sealed class App : Avalonia.Application
                 provider.GetRequiredService<SessionBootstrapSeeder>());
             desktop.MainWindow = window;
             desktop.Exit += async (_, _) => await provider.DisposeAsync().ConfigureAwait(false);
+            if (desktop.Args is not null && Array.Exists(desktop.Args, a => string.Equals(a, "--capture-docs", StringComparison.Ordinal)))
+            {
+                DocScreenshotGenerator.Attach(window, desktop, provider);
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static ServiceProvider BuildServices()
+    internal static ServiceProvider BuildServices()
     {
         var services = new ServiceCollection();
         var appData = ResolveAppDataDirectory();
