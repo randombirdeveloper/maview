@@ -24,11 +24,25 @@ public sealed class SimulatedDesktopFrameSource(FramePool framePool) : IFrameSou
         return Task.FromResult(lease);
     }
 
-    public Task<FrameLease> CaptureLiveFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
+    public Task<FrameLease> CaptureLiveFrameAsync(SessionId sessionId, CancellationToken cancellationToken) =>
+        CaptureLiveFrameAsync(sessionId, FrameGeometry.DefaultLive, cancellationToken);
+
+    public Task<FrameLease> CaptureLiveFrameAsync(
+        SessionId sessionId,
+        FrameGeometry geometry,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var lease = framePool.Rent(LiveWidth * LiveHeight * BytesPerPixel);
-        RenderLiveScene(lease.Memory.Span, sessionId);
+        var lease = framePool.Rent(geometry.ByteCount);
+        if (geometry.Width == LiveWidth && geometry.Height == LiveHeight)
+        {
+            RenderLiveScene(lease.Memory.Span, sessionId);
+        }
+        else
+        {
+            RenderScene(lease.Memory.Span[..Math.Min(lease.Memory.Span.Length, DefaultWidth * DefaultHeight * BytesPerPixel)], sessionId);
+        }
+
         return Task.FromResult(lease);
     }
 

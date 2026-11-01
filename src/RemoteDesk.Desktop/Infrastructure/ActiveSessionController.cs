@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using RemoteDesk.Application;
 using RemoteDesk.Capture;
 using RemoteDesk.Domain;
@@ -16,6 +17,8 @@ internal sealed class ActiveSessionController
     private static readonly ExtensionId FileExtId = new("remotedesk.filetransfer");
     private readonly DesktopAppServices _services;
     private readonly SessionTransportCoordinator _transport;
+    private readonly SessionActionCoordinator _actions;
+    private readonly SessionLifecycleCoordinator _lifecycle;
     private readonly List<Action> _listeners = [];
 
     public ActiveSessionController(DesktopAppServices services)
@@ -23,6 +26,8 @@ internal sealed class ActiveSessionController
         ArgumentNullException.ThrowIfNull(services);
         _services = services;
         _transport = new SessionTransportCoordinator(services);
+        _actions = new SessionActionCoordinator(services, _transport);
+        _lifecycle = new SessionLifecycleCoordinator(services, _transport);
         CurrentPairingCode = _services.PairingGenerator.Generate(TimeSpan.FromMinutes(5));
         _services.PairingValidator.Issue(CurrentPairingCode);
         _services.Preferences.Subscribe(SyncActiveAccessFromPreferences);
@@ -34,11 +39,14 @@ internal sealed class ActiveSessionController
     public LocaleKey? LastErrorKey { get; private set; }
     public string? LastErrorPeerId { get; private set; }
     public (int X, int Y) LastCursorPosition { get; private set; } = (-1, -1);
+    public RemoteCursorState LastRemoteCursor { get; private set; } = RemoteCursorState.DefaultArrow(0, 0);
+    public CaptureResolutionProfile CurrentResolutionProfile { get; set; } = CaptureResolutionProfile.Auto;
+    public bool IsOriginalScaleEnabled => _services.Preferences.GetFlag(CommonKeys.LiveScaleOriginal, false);
     public bool IsHighFpsEnabled => _services.Preferences.GetFlag(SettingsKeys.SessionHighFps, false);
     public bool IsHardwareAccelerationEnabled => _services.Preferences.GetFlag(SettingsKeys.SessionHardwareAccel, true);
     public bool IsAdaptiveBitrateEnabled => _services.Preferences.GetFlag(SettingsKeys.SessionAdaptiveBitrate, true);
     public bool IsPreventSleepActive { get; private set; }
-    public bool WasLockedOnLastDisconnect { get; private set; }
+    public bool WasLockedOnLastDisconnect => _lifecycle.WasLockedOnLastDisconnect;
     public bool IsChatExtensionActive =>
         _services.ExtensionBootstrapper.HasActivePanel(ChatExtId) &&
         _services.ExtensionBootstrapper.HasActiveChannel(ChatExtId);
@@ -60,6 +68,24 @@ internal sealed class ActiveSessionController
 
     public int GetFrameIntervalMilliseconds() => IsHighFpsEnabled ? 28 : (IsAdaptiveBitrateEnabled ? 35 : 65);
     public SessionTelemetrySnapshot GetTelemetrySnapshot() => _services.TelemetryTracker.GetSnapshot();
+
+    public FrameGeometry GetCurrentLiveGeometry()
+    {
+        var (sw, sh) = DesktopScreenFrameSource.GetScreenDimensions();
+        return FrameGeometry.Resolve(CurrentResolutionProfile, sw, sh);
+    }
+
+    public void SetResolutionProfile(CaptureResolutionProfile profile)
+    {
+        CurrentResolutionProfile = profile;
+        NotifyListeners();
+    }
+
+    public void ToggleScaleMode()
+    {
+        _services.Preferences.SetFlag(CommonKeys.LiveScaleOriginal, !IsOriginalScaleEnabled);
+        NotifyListeners();
+    }
 
     public PairingCode RotateLocalPairingCode()
     {
@@ -84,32 +110,47 @@ internal sealed class ActiveSessionController
 
     public async Task<FrameLease> CaptureLiveFrameAsync(CancellationToken cancellationToken)
     {
-        var lease = await _services.FrameSource.CaptureLiveFrameAsync(ActiveSession?.Id ?? SessionId.CreateNew(), cancellationToken).ConfigureAwait(true);
+        var geom = GetCurrentLiveGeometry();
+        var sw = Stopwatch.StartNew();
+        var lease = await _services.FrameSource.CaptureLiveFrameAsync(ActiveSession?.Id ?? SessionId.CreateNew(), geom, cancellationToken).ConfigureAwait(true);
+        sw.Stop();
+        LastRemoteCursor = _services.InputInjector.CaptureCursorState();
         _services.TelemetryTracker.RecordFrame(lease.Memory.Length);
+        _services.TelemetryTracker.RecordTiming((int)sw.ElapsedMilliseconds, 0);
+        _services.TelemetryTracker.RecordResolution(geom.Width, geom.Height);
         return lease;
     }
 
     public bool TryInjectInput(int x, int y, int keyCode) => TryInjectEvent(new InputEvent(x, y, keyCode));
 
-    public bool TryInjectPointer((int X, int Y) pos, InputActionKind actionKind, int wheelDelta = 0) =>
-        TryInjectEvent(new InputEvent(pos.X, pos.Y, (int)actionKind)
+    public bool TryInjectPointer((int X, int Y) pos, InputActionKind actionKind, int wheelDelta = 0)
+    {
+        var geom = GetCurrentLiveGeometry();
+        return TryInjectEvent(new InputEvent(pos.X, pos.Y, (int)actionKind)
         {
             ActionKind = actionKind,
             WheelDelta = wheelDelta,
-            ViewportWidth = DesktopScreenFrameSource.LiveWidth,
-            ViewportHeight = DesktopScreenFrameSource.LiveHeight
+            ViewportWidth = geom.Width,
+            ViewportHeight = geom.Height
         });
+    }
 
-    public bool TryInjectKey(int keyCode, bool isKeyDown, (int CharCode, bool Shift, bool Ctrl) keyMeta = default) =>
-        TryInjectEvent(new InputEvent(LastCursorPosition.X, LastCursorPosition.Y, keyCode)
+    public bool TryInjectKey(int keyCode, bool isKeyDown, (int CharCode, bool Shift, bool Ctrl) keyMeta = default)
+    {
+        var geom = GetCurrentLiveGeometry();
+        return TryInjectEvent(new InputEvent(LastCursorPosition.X, LastCursorPosition.Y, keyCode)
         {
             ActionKind = isKeyDown ? InputActionKind.KeyDown : InputActionKind.KeyUp,
             CharacterCode = keyMeta.CharCode,
             IsShiftDown = keyMeta.Shift,
             IsControlDown = keyMeta.Ctrl,
-            ViewportWidth = DesktopScreenFrameSource.LiveWidth,
-            ViewportHeight = DesktopScreenFrameSource.LiveHeight
+            ViewportWidth = geom.Width,
+            ViewportHeight = geom.Height
         });
+    }
+
+    public Task<bool> ExecuteSpecialActionAsync(SpecialKeyAction action, CancellationToken cancellationToken) =>
+        _actions.ExecuteSpecialActionAsync(ActiveSession, action, cancellationToken);
 
     private bool TryInjectEvent(InputEvent inputEvent)
     {
@@ -143,32 +184,32 @@ internal sealed class ActiveSessionController
 
     public async Task CaptureSnapshotAsync(CancellationToken cancellationToken)
     {
-        await CaptureSnapshotCoreAsync(cancellationToken).ConfigureAwait(true);
-        NotifyListeners();
+        if (ActiveSession is not null)
+        {
+            await _lifecycle.CaptureSnapshotCoreAsync(ActiveSession, cancellationToken).ConfigureAwait(true);
+            NotifyListeners();
+        }
     }
 
     public Task<string> ExchangeChannelMessageAsync(string message, CancellationToken cancellationToken) =>
-        _transport.ExchangeMessageAsync(ActiveSession, message, cancellationToken);
+        _actions.ExchangeMessageAsync(ActiveSession, message, cancellationToken);
 
     public Task<string> SyncClipboardAsync(string clipboardText, CancellationToken cancellationToken) =>
-        _transport.ExchangeMessageAsync(ActiveSession, $"CLIP:{clipboardText}", cancellationToken);
+        _actions.SyncClipboardAsync(ActiveSession, clipboardText, cancellationToken);
 
     public async Task DisconnectActiveAsync(CancellationToken cancellationToken)
     {
         if (ActiveSession is null) { return; }
-        await CaptureSnapshotIfEnabledAsync(cancellationToken).ConfigureAwait(true);
+        await _lifecycle.CaptureSnapshotIfEnabledAsync(ActiveSession, cancellationToken).ConfigureAwait(true);
         var ending = ActiveSession;
         ActiveSession = null;
         LastCursorPosition = (-1, -1);
         CurrentConnectionState = ConnectionState.Disconnected;
         SyncPowerState();
-        await FinalizeSessionAsync(ending, cancellationToken).ConfigureAwait(true);
+        await _lifecycle.FinalizeSessionAsync(ending, cancellationToken).ConfigureAwait(true);
         RotatePasswordIfConfigured();
         NotifyListeners();
     }
-
-    private Task CaptureSnapshotIfEnabledAsync(CancellationToken cancellationToken) =>
-        _services.Preferences.GetFlag(CommonKeys.OptionCaptureThumbnail, true) ? CaptureSnapshotCoreAsync(cancellationToken) : Task.CompletedTask;
 
     private void RotatePasswordIfConfigured()
     {
@@ -213,7 +254,12 @@ internal sealed class ActiveSessionController
         CurrentConnectionState = ConnectionState.Handshaking;
         try
         {
-            await EstablishSessionAsync(request, cancellationToken).ConfigureAwait(true);
+            ActiveSession = await _lifecycle.EstablishSessionAsync(request, CurrentPairingCode, cancellationToken).ConfigureAwait(true);
+            var geom = GetCurrentLiveGeometry();
+            LastCursorPosition = (geom.Width / 2, geom.Height / 2);
+            CurrentConnectionState = ConnectionState.Connected;
+            SyncPowerState();
+            NotifyListeners();
             return true;
         }
         catch (ConsentDeniedException ex)
@@ -229,56 +275,12 @@ internal sealed class ActiveSessionController
         }
     }
 
-    private async Task EstablishSessionAsync(StartSessionRequest request, CancellationToken cancellationToken)
-    {
-        if (!_services.PairingValidator.IsLockedOut && _services.PairingValidator.ActiveCode is null)
-        {
-            _services.PairingValidator.Issue(CurrentPairingCode);
-        }
-
-        ActiveSession = await _services.StartSessionHandler.HandleAsync(request, cancellationToken).ConfigureAwait(true);
-        await _transport.EstablishEncryptedLinkAsync(request.Peer.Id, cancellationToken).ConfigureAwait(true);
-        _services.PairingValidator.Issue(CurrentPairingCode);
-        LastCursorPosition = (DesktopScreenFrameSource.LiveWidth / 2, DesktopScreenFrameSource.LiveHeight / 2);
-        CurrentConnectionState = ConnectionState.Connected;
-        SyncPowerState();
-        await CaptureSnapshotIfEnabledAsync(cancellationToken).ConfigureAwait(true);
-        NotifyListeners();
-    }
-
-    private async Task CaptureSnapshotCoreAsync(CancellationToken cancellationToken)
-    {
-        if (ActiveSession is null) { return; }
-        using var lease = await _services.FrameSource.CaptureFrameAsync(ActiveSession.Id, cancellationToken).ConfigureAwait(true);
-        var thumb = await _services.ThumbnailStore.SaveAsync(ActiveSession.Id, lease.Memory, cancellationToken).ConfigureAwait(true);
-        _services.ThumbnailCache.CacheThumbnail(ActiveSession.Id, lease.Memory.Length);
-        ActiveSession.AttachThumbnail(thumb);
-        await _services.SessionRepository.SaveAsync(ActiveSession, cancellationToken).ConfigureAwait(true);
-    }
-
     private void RecordConnectionError(LocaleKey errorKey, string peerId)
     {
         CurrentConnectionState = ConnectionState.Faulted;
         LastErrorKey = errorKey;
         LastErrorPeerId = peerId;
         NotifyListeners();
-    }
-
-    private async Task FinalizeSessionAsync(SessionRecord session, CancellationToken cancellationToken)
-    {
-        WasLockedOnLastDisconnect = _services.Preferences.GetFlag(SettingsKeys.SecurityLockOnEnd, false);
-        if (WasLockedOnLastDisconnect)
-        {
-            _ = await _transport.ExchangeMessageAsync(session, "LOCK:WORKSTATION", cancellationToken).ConfigureAwait(true);
-        }
-
-        await _transport.CloseEncryptedLinkAsync().ConfigureAwait(true);
-        session.End(_services.TimeProvider.GetUtcNow());
-        _services.ConsentGate.Revoke(session.Id);
-        _services.SessionIndicator.Deactivate(session.Id);
-        await _services.SessionRepository.SaveAsync(session, cancellationToken).ConfigureAwait(true);
-        await WriteAuditAsync(AuditAction.ConsentRevoked, session, null, cancellationToken).ConfigureAwait(true);
-        await WriteAuditAsync(AuditAction.SessionEnded, session, null, cancellationToken).ConfigureAwait(true);
     }
 
     private Task WriteAuditAsync(AuditAction action, SessionRecord session, SessionAccessLevel? access, CancellationToken cancellationToken)

@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using RemoteDesk.Desktop.Controls;
 using RemoteDesk.Desktop.Icons;
 using RemoteDesk.Desktop.Infrastructure;
+using RemoteDesk.Input;
 using RemoteDesk.Localization.Abstractions;
 using RemoteDesk.Localization.Keys;
 using RemoteDesk.Theming.Composition;
@@ -21,6 +22,7 @@ internal sealed class LiveSessionStagePanel : Border
     private readonly Action? _onRequestConnectTab;
     private readonly SessionSideDrawer _sideDrawer;
     private readonly LiveSessionFloatingBar _floatingBar;
+    private readonly LiveSessionActionMenu _actionMenu;
     private readonly LiveFrameCanvasRenderer _canvasRenderer = new();
     private readonly DispatcherTimer _frameTimer;
     private readonly Border _idleCard = new() { CornerRadius = new CornerRadius(14), Padding = new Thickness(32, 28), BorderThickness = new Thickness(1), MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -63,10 +65,17 @@ internal sealed class LiveSessionStagePanel : Border
     {
         ArgumentNullException.ThrowIfNull(controller);
         (_controller, _onRequestConnectTab, _sideDrawer) = (controller, onRequestConnectTab, new SessionSideDrawer(controller));
+        _actionMenu = new LiveSessionActionMenu(controller, act => OnInputFeedback(5, act));
         (_idleIcon, _screenImage) = (VectorIconFactory.Create(LucideIconKind.Monitor, 34, Brushes.White), new Image { Source = _canvasRenderer.Bitmap, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         _fullscreenIcon = VectorIconFactory.Create(LucideIconKind.Maximize, 14, Brushes.White);
         _minimizeIcon = VectorIconFactory.Create(LucideIconKind.Minimize, 14, Brushes.White);
-        _floatingBar = new LiveSessionFloatingBar(() => OnToggleFullScreen?.Invoke(), ToggleAccessAsync, ToggleDrawer, DisconnectAsync);
+        _floatingBar = new LiveSessionFloatingBar(
+            () => OnToggleFullScreen?.Invoke(),
+            ToggleAccessAsync,
+            ToggleDrawer,
+            DisconnectAsync,
+            () => _ = _controller.ExecuteSpecialActionAsync(SpecialKeyAction.CtrlAltDel, CancellationToken.None),
+            () => _controller.ToggleScaleMode());
         _pointerCoordinator = new LiveStagePointerCoordinator(controller, _canvasRenderer, _screenViewport, _screenImage, RenderNextFrameAsync, OnInputFeedback, () => OnToggleFullScreen?.Invoke(), () => _isFullScreen);
         _telemetryBadge.Child = _telemetryText;
         (CornerRadius, Padding, BorderThickness, HorizontalAlignment, VerticalAlignment) = (new CornerRadius(16), new Thickness(18, 16), new Thickness(1), HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
@@ -76,13 +85,17 @@ internal sealed class LiveSessionStagePanel : Border
         BuildStageHierarchy();
     }
 
-    public static (int X, int Y) MapPointToCanvas((double X, double Y) pt, (double Width, double Height) bounds)
+    public static (int X, int Y) MapPointToCanvas((double X, double Y) pt, (double Width, double Height) bounds) =>
+        MapPointToCanvas(pt, bounds, (LiveFrameCanvasRenderer.Width, LiveFrameCanvasRenderer.Height));
+
+    public static (int X, int Y) MapPointToCanvas((double X, double Y) pt, (double Width, double Height) bounds, (int Width, int Height) canvasSize)
     {
+        var (cw, ch) = (Math.Max(1, canvasSize.Width), Math.Max(1, canvasSize.Height));
         var (bw, bh) = (Math.Max(1.0, bounds.Width), Math.Max(1.0, bounds.Height));
-        var scale = Math.Min(bw / LiveFrameCanvasRenderer.Width, bh / LiveFrameCanvasRenderer.Height);
-        var (drawW, drawH) = (Math.Max(1.0, LiveFrameCanvasRenderer.Width * scale), Math.Max(1.0, LiveFrameCanvasRenderer.Height * scale));
-        return ((int)Math.Clamp((pt.X - ((bw - drawW) * 0.5)) / drawW * LiveFrameCanvasRenderer.Width, 0, LiveFrameCanvasRenderer.Width - 1),
-                (int)Math.Clamp((pt.Y - ((bh - drawH) * 0.5)) / drawH * LiveFrameCanvasRenderer.Height, 0, LiveFrameCanvasRenderer.Height - 1));
+        var scale = Math.Min(bw / cw, bh / ch);
+        var (drawW, drawH) = (Math.Max(1.0, cw * scale), Math.Max(1.0, ch * scale));
+        return ((int)Math.Clamp((pt.X - ((bw - drawW) * 0.5)) / drawW * cw, 0, cw - 1),
+                (int)Math.Clamp((pt.Y - ((bh - drawH) * 0.5)) / drawH * ch, 0, ch - 1));
     }
 
     public void ApplyResponsiveLayout(double availableWidth) { _availableWidth = availableWidth; UpdateHeaderLayout(); UpdateBodyLayout(); }
@@ -95,7 +108,9 @@ internal sealed class LiveSessionStagePanel : Border
         if (_controller.ActiveSession?.Id != _lastSessionId) { _lastSessionId = _controller.ActiveSession?.Id; _feedbackMode = 0; }
         var active = _controller.ActiveSession is not null;
         (_idleCard.IsVisible, _activeStageGrid.IsVisible) = (!active, active);
-        RenderOptions.SetBitmapInterpolationMode(_screenImage, _controller.IsHardwareAccelerationEnabled ? BitmapInterpolationMode.HighQuality : BitmapInterpolationMode.LowQuality);
+        RenderOptions.SetBitmapInterpolationMode(_screenImage, BitmapInterpolationMode.HighQuality);
+        _actionMenu.ApplyLocalization(localizer);
+        _actionMenu.ApplyTheme(theme);
         _sideDrawer.RefreshDrawer(localizer, theme);
         _sideDrawer.IsVisible = _drawerOpen && _sideDrawer.IsVisible;
         _floatingBar.RefreshTheme(theme, localizer, _isFullScreen);
@@ -127,6 +142,7 @@ internal sealed class LiveSessionStagePanel : Border
         var fsKey = _isFullScreen ? CommonKeys.LiveExitFullScreen : CommonKeys.LiveFullScreen;
         ToolTip.SetTip(_toggleFullscreenBtn, localizer[fsKey]);
         AutomationProperties.SetName(_toggleFullscreenBtn, localizer[fsKey]);
+        _actionMenu.ApplyLocalization(localizer);
         _sideDrawer.ApplyLocalization(localizer);
         UpdateActiveTexts(localizer);
     }
@@ -137,6 +153,7 @@ internal sealed class LiveSessionStagePanel : Border
         (_theme, Background, BorderBrush) = (theme, ThemeBrushMap.Resolve(theme, ThemeToken.Surface), ThemeBrushMap.Resolve(theme, _controller.ActiveSession is not null ? ThemeToken.Primary : ThemeToken.Border));
         StyleIdleAndViewport(theme);
         StyleToolbarAndButtons(theme);
+        _actionMenu.ApplyTheme(theme);
         _sideDrawer.ApplyTheme(theme);
     }
 
@@ -160,7 +177,7 @@ internal sealed class LiveSessionStagePanel : Border
         _screenViewport.Child = _screenImage;
         _bodyGrid.Children.AddRange([_screenViewport, _sideDrawer]);
         _headerLeftWrap.Children.AddRange([_stageTitle, _telemetryBadge, _inputFeedbackText]);
-        _headerActionsWrap.Children.AddRange([_toggleDrawerBtn, _toggleAccessBtn, _snapshotBtn, _toggleFullscreenBtn, _disconnectBtn]);
+        _headerActionsWrap.Children.AddRange([_actionMenu, _toggleDrawerBtn, _toggleAccessBtn, _snapshotBtn, _toggleFullscreenBtn, _disconnectBtn]);
         _headerGrid.Children.AddRange([_headerLeftWrap, _headerActionsWrap]);
         ApplyResponsiveLayout(_availableWidth);
         Grid.SetRow(_headerGrid, 0);
@@ -196,7 +213,8 @@ internal sealed class LiveSessionStagePanel : Border
         var peerName = _controller.ActiveSession?.Peer.Name.Value ?? localizer[CommonKeys.AppTitle];
         _stageTitle.Text = localizer.Format(CommonKeys.LiveStageTitle, new Dictionary<string, object?>(StringComparer.Ordinal) { ["peer"] = peerName });
         var snap = _controller.GetTelemetrySnapshot();
-        var telemetry = localizer.Format(CommonKeys.LiveTelemetryFormat, new Dictionary<string, object?>(StringComparer.Ordinal) { ["fps"] = snap.Fps, ["kb"] = snap.KilobytesPerSecond });
+        var resText = snap.ResolutionWidth > 0 ? $"{snap.ResolutionWidth}x{snap.ResolutionHeight}" : "HD";
+        var telemetry = $"{snap.Fps} FPS • {snap.KilobytesPerSecond} KB/s • {resText}";
         _telemetryText.Text = telemetry;
         _floatingBar.UpdateInfo(peerName, telemetry, _toggleAccessBtn.Content?.ToString() ?? string.Empty);
         UpdateFeedbackLabel(localizer);
@@ -208,6 +226,7 @@ internal sealed class LiveSessionStagePanel : Border
 
     private string FormatFeedbackText(ILocalizer localizer)
     {
+        if (_feedbackMode == 5) { return localizer.Format(CommonKeys.LiveSpecialInjected, new Dictionary<string, object?>(StringComparer.Ordinal) { ["action"] = _feedbackKey }); }
         if (_feedbackMode == 2) { return localizer[CommonKeys.LiveSnapshotSaved]; }
         if (_controller.GetActiveAccessLevel() != RemoteDesk.Domain.SessionAccessLevel.FullControl) { return localizer[CommonKeys.LiveInputBlocked]; }
         if (_feedbackMode == 1) { return localizer.Format(CommonKeys.LiveKeyInjected, new Dictionary<string, object?>(StringComparer.Ordinal) { ["key"] = _feedbackKey }); }
@@ -252,7 +271,14 @@ internal sealed class LiveSessionStagePanel : Border
         try
         {
             using var lease = await _controller.CaptureLiveFrameAsync(CancellationToken.None).ConfigureAwait(true);
-            _canvasRenderer.UpdateFrame(lease.Memory.Span, _controller.LastCursorPosition, _pointerCoordinator.DragOverlayState);
+            var geom = _controller.GetCurrentLiveGeometry();
+            _canvasRenderer.UpdateFrame(lease.Memory.Span, geom, _controller.LastCursorPosition, _pointerCoordinator.DragOverlayState, _controller.LastRemoteCursor);
+            if (_screenImage.Source != _canvasRenderer.Bitmap)
+            {
+                _screenImage.Source = _canvasRenderer.Bitmap;
+            }
+
+            _screenImage.Stretch = _controller.IsOriginalScaleEnabled ? Stretch.None : Stretch.Uniform;
             if (_localizer is not null) { UpdateActiveTexts(_localizer); }
             _screenImage.InvalidateVisual();
         }

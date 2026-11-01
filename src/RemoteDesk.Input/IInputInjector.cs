@@ -8,5 +8,9 @@ public interface IInputInjector
 
     bool TryInject(SessionId sessionId, InputEvent inputEvent);
 
+    bool TryInjectSpecialAction(SessionId sessionId, SpecialKeyAction action);
+
+    RemoteCursorState CaptureCursorState();
+
     void AttachExcludedWindow(IntPtr windowHandle);
 }

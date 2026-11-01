@@ -4,11 +4,14 @@ namespace RemoteDesk.Capture;
 
 public sealed class DesktopScreenFrameSource(
     FramePool framePool,
-    SimulatedDesktopFrameSource fallbackSource) : IFrameSource
+    SimulatedDesktopFrameSource fallbackSource) : IFrameSource, IDisposable
 {
     public const int LiveWidth = SimulatedDesktopFrameSource.LiveWidth;
     public const int LiveHeight = SimulatedDesktopFrameSource.LiveHeight;
     private readonly HashSet<IntPtr> _excludedWindows = [];
+    private readonly ScreenCaptureSurface _surface = new();
+
+    public static (int Width, int Height) GetScreenDimensions() => Win32ScreenCaptureNative.GetScreenDimensions();
 
     public void AttachExcludedWindow(IntPtr windowHandle)
     {
@@ -38,16 +41,21 @@ public sealed class DesktopScreenFrameSource(
         return Task.FromResult(lease);
     }
 
-    public Task<FrameLease> CaptureLiveFrameAsync(SessionId sessionId, CancellationToken cancellationToken)
+    public Task<FrameLease> CaptureLiveFrameAsync(SessionId sessionId, CancellationToken cancellationToken) =>
+        CaptureLiveFrameAsync(sessionId, FrameGeometry.DefaultLive, cancellationToken);
+
+    public Task<FrameLease> CaptureLiveFrameAsync(
+        SessionId sessionId,
+        FrameGeometry geometry,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var lease = framePool.Rent(
-            LiveWidth *
-            LiveHeight *
-            SimulatedDesktopFrameSource.BytesPerPixel);
-        PopulateLiveFrame(lease.Memory.Span, sessionId);
+        var lease = framePool.Rent(geometry.ByteCount);
+        PopulateLiveFrame(lease.Memory.Span, geometry, sessionId);
         return Task.FromResult(lease);
     }
+
+    public void Dispose() => _surface.Dispose();
 
     private void PopulateFrame(Span<byte> buffer, SessionId sessionId)
     {
@@ -55,7 +63,8 @@ public sealed class DesktopScreenFrameSource(
             Win32ScreenCaptureNative.TryCaptureBgra32(
                 buffer,
                 SimulatedDesktopFrameSource.DefaultWidth,
-                SimulatedDesktopFrameSource.DefaultHeight))
+                SimulatedDesktopFrameSource.DefaultHeight,
+                _surface))
         {
             return;
         }
@@ -63,10 +72,10 @@ public sealed class DesktopScreenFrameSource(
         fallbackSource.RenderScene(buffer, sessionId);
     }
 
-    private void PopulateLiveFrame(Span<byte> buffer, SessionId sessionId)
+    private void PopulateLiveFrame(Span<byte> buffer, FrameGeometry geometry, SessionId sessionId)
     {
         if (OperatingSystem.IsWindows() &&
-            Win32ScreenCaptureNative.TryCaptureBgra32(buffer, LiveWidth, LiveHeight))
+            Win32ScreenCaptureNative.TryCaptureBgra32(buffer, geometry.Width, geometry.Height, _surface))
         {
             return;
         }

@@ -55,4 +55,50 @@ public sealed class InputCodecAndHardwareInjectionTests
         dispatcher.DispatchIfActive(ev);
         dispatcher.IsEnabled.ShouldBeFalse();
     }
+
+    [Fact]
+    public void CursorStateCodec_EncodeAndDecode_PreservesAllFields()
+    {
+        var original = new RemoteCursorState(true, 1024, 768, 4, 10, CursorShapeKind.IBeam);
+        var bytes = CursorStateCodec.Encode(original);
+        bytes.Length.ShouldBe(CursorStateCodec.PayloadSize);
+
+        var decoded = CursorStateCodec.Decode(bytes);
+        decoded.IsVisible.ShouldBeTrue();
+        decoded.ScreenX.ShouldBe(1024);
+        decoded.ScreenY.ShouldBe(768);
+        decoded.HotspotX.ShouldBe(4);
+        decoded.HotspotY.ShouldBe(10);
+        decoded.ShapeKind.ShouldBe(CursorShapeKind.IBeam);
+    }
+
+    [Fact]
+    public void CursorStateCodec_Decode_ShortBuffer_ReturnsHidden()
+    {
+        var shortBuffer = new byte[8];
+        var decoded = CursorStateCodec.Decode(shortBuffer);
+        decoded.IsVisible.ShouldBeFalse();
+        decoded.ScreenX.ShouldBe(-1);
+        decoded.ScreenY.ShouldBe(-1);
+    }
+
+    [Fact]
+    public void Win32CursorCapture_CaptureCurrentState_ReturnsValidState()
+    {
+        var capture = new Win32CursorCapture();
+        var state = capture.CaptureCurrentState();
+        Enum.IsDefined(state.ShapeKind).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void SendInputHardwareDispatcher_DispatchSpecialAction_WhenDisabled_DoesNotThrow()
+    {
+        var dispatcher = new SendInputHardwareDispatcher { IsEnabled = false };
+        dispatcher.DispatchSpecialAction(SpecialKeyAction.CtrlAltDel);
+        dispatcher.DispatchSpecialAction(SpecialKeyAction.WinD);
+        dispatcher.DispatchSpecialAction(SpecialKeyAction.WinL);
+        dispatcher.DispatchSpecialAction(SpecialKeyAction.AltTab);
+        dispatcher.DispatchSpecialAction(SpecialKeyAction.CtrlShiftEsc);
+        dispatcher.IsEnabled.ShouldBeFalse();
+    }
 }

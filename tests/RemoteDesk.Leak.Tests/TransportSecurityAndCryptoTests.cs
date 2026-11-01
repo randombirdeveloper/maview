@@ -94,4 +94,20 @@ public sealed class TransportSecurityAndCryptoTests
         afterReset.TotalBytes.ShouldBe(0);
         afterReset.Fps.ShouldBe(0);
     }
+
+    [Fact]
+    public void SessionTelemetryTracker_WhenTimingAndResolutionRecorded_ReflectsInSnapshot()
+    {
+        var tracker = new SessionTelemetryTracker(TimeProvider.System);
+        tracker.RecordTiming(4, 2);
+        tracker.RecordResolution(1920, 1080);
+        tracker.RecordRtt(15);
+        var snapshot = tracker.GetSnapshot();
+
+        snapshot.CaptureDurationMs.ShouldBe(4);
+        snapshot.RenderDurationMs.ShouldBe(2);
+        snapshot.ResolutionWidth.ShouldBe(1920);
+        snapshot.ResolutionHeight.ShouldBe(1080);
+        snapshot.RttMs.ShouldBe(15);
+    }
 }

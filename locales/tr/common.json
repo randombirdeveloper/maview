@@ -75,5 +75,20 @@
   "common.live.toggle_drawer": "Sohbet ve Dosyalar",
   "common.live.open_stage": "Oturum Yönetimi",
   "common.live.fullscreen": "Tam Ekran (F11)",
-  "common.live.exit_fullscreen": "Tam Ekrandan Çık (F11)"
+  "common.live.exit_fullscreen": "Tam Ekrandan Çık (F11)",
+  "common.live.quick_actions": "Hızlı İşlemler",
+  "common.live.action_cad": "Ctrl+Alt+Del Gönder",
+  "common.live.action_wind": "Masaüstünü Göster (Win+D)",
+  "common.live.action_winl": "Uzak Makineyi Kilitle (Win+L)",
+  "common.live.action_taskmgr": "Görev Yöneticisi (Ctrl+Shift+Esc)",
+  "common.live.action_alttab": "Pencere Değiştir (Alt+Tab)",
+  "common.live.quality_profile": "Görüntü Kalitesi",
+  "common.live.quality_auto": "Otomatik Kalite",
+  "common.live.quality_native": "Keskin (Doğal Çözünürlük)",
+  "common.live.quality_1080p": "Yüksek (1080p)",
+  "common.live.quality_720p": "Dengeli (720p)",
+  "common.live.scale_mode": "Görüntü Ölçeği",
+  "common.live.scale_fit": "Pencereye Sığdır",
+  "common.live.scale_original": "%100 Gerçek Boyut",
+  "common.live.special_injected": "İşlem yürütüldü: {action}"
 }

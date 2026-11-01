@@ -6,19 +6,10 @@ namespace RemoteDesk.Capture;
 
 internal static class Win32ScreenCaptureNative
 {
-    private const int SmCxScreen = 0;
-    private const int SmCyScreen = 1;
-    private const int DesktopVertRes = 117;
-    private const int DesktopHorzRes = 118;
-    private const int StretchHalftone = 4;
-    private const int SrcCopy = 0x00CC0020;
-    private const uint WdaNone = 0x00000000;
-    private const uint WdaExcludeFromCapture = 0x00000011;
-
     public static bool SetWindowCaptureExclusion(IntPtr hWnd, bool exclude) =>
         OperatingSystem.IsWindows() &&
         hWnd != IntPtr.Zero &&
-        SetWindowDisplayAffinity(hWnd, exclude ? WdaExcludeFromCapture : WdaNone);
+        Win32ScreenCapturePInvoke.SetWindowDisplayAffinity(hWnd, exclude ? Win32ScreenCapturePInvoke.WdaExcludeFromCapture : Win32ScreenCapturePInvoke.WdaNone);
 
     public static (int Width, int Height) GetScreenDimensions()
     {
@@ -27,10 +18,10 @@ internal static class Win32ScreenCaptureNative
             return (SimulatedDesktopFrameSource.LiveWidth, SimulatedDesktopFrameSource.LiveHeight);
         }
 
-        var hdcScreen = GetDC(IntPtr.Zero);
+        var hdcScreen = Win32ScreenCapturePInvoke.GetDC(IntPtr.Zero);
         if (hdcScreen == IntPtr.Zero)
         {
-            return (Math.Max(1, GetSystemMetrics(SmCxScreen)), Math.Max(1, GetSystemMetrics(SmCyScreen)));
+            return (Math.Max(1, Win32ScreenCapturePInvoke.GetSystemMetrics(Win32ScreenCapturePInvoke.SmCxScreen)), Math.Max(1, Win32ScreenCapturePInvoke.GetSystemMetrics(Win32ScreenCapturePInvoke.SmCyScreen)));
         }
 
         try
@@ -39,18 +30,21 @@ internal static class Win32ScreenCaptureNative
         }
         finally
         {
-            _ = ReleaseDC(IntPtr.Zero, hdcScreen);
+            _ = Win32ScreenCapturePInvoke.ReleaseDC(IntPtr.Zero, hdcScreen);
         }
     }
 
-    public static bool TryCaptureBgra32(Span<byte> destination, int width, int height)
+    public static bool TryCaptureBgra32(Span<byte> destination, int width, int height) =>
+        TryCaptureBgra32(destination, width, height, null);
+
+    public static bool TryCaptureBgra32(Span<byte> destination, int width, int height, ScreenCaptureSurface? surface)
     {
         if (width <= 0 || height <= 0 || destination.Length < width * height * 4)
         {
             return false;
         }
 
-        var hdcScreen = GetDC(IntPtr.Zero);
+        var hdcScreen = Win32ScreenCapturePInvoke.GetDC(IntPtr.Zero);
         if (hdcScreen == IntPtr.Zero)
         {
             return false;
@@ -60,43 +54,85 @@ internal static class Win32ScreenCaptureNative
         {
             var (screenW, screenH) = ResolveScreenDimensions(hdcScreen);
             return screenW > 0 && screenH > 0 &&
-                   CaptureFromScreenDc(hdcScreen, (screenW, screenH, width, height), destination);
+                   CaptureFromScreenDc(hdcScreen, (screenW, screenH, width, height), destination, surface);
         }
         finally
         {
-            _ = ReleaseDC(IntPtr.Zero, hdcScreen);
+            _ = Win32ScreenCapturePInvoke.ReleaseDC(IntPtr.Zero, hdcScreen);
         }
     }
 
     private static (int Width, int Height) ResolveScreenDimensions(IntPtr hdcScreen) =>
-        (Math.Max(1, Math.Max(GetDeviceCaps(hdcScreen, DesktopHorzRes), GetSystemMetrics(SmCxScreen))),
-         Math.Max(1, Math.Max(GetDeviceCaps(hdcScreen, DesktopVertRes), GetSystemMetrics(SmCyScreen))));
+        (Math.Max(1, Math.Max(Win32ScreenCapturePInvoke.GetDeviceCaps(hdcScreen, Win32ScreenCapturePInvoke.DesktopHorzRes), Win32ScreenCapturePInvoke.GetSystemMetrics(Win32ScreenCapturePInvoke.SmCxScreen))),
+         Math.Max(1, Math.Max(Win32ScreenCapturePInvoke.GetDeviceCaps(hdcScreen, Win32ScreenCapturePInvoke.DesktopVertRes), Win32ScreenCapturePInvoke.GetSystemMetrics(Win32ScreenCapturePInvoke.SmCyScreen))));
 
     private static bool CaptureFromScreenDc(
         IntPtr hdcScreen,
         (int ScreenW, int ScreenH, int Width, int Height) dims,
+        Span<byte> destination,
+        ScreenCaptureSurface? surface)
+    {
+        if (surface is not null)
+        {
+            return CaptureWithSurface(hdcScreen, dims, destination, surface);
+        }
+
+        return CaptureWithTransientObjects(hdcScreen, dims, destination);
+    }
+
+    private static bool CaptureWithSurface(
+        IntPtr hdcScreen,
+        (int ScreenW, int ScreenH, int Width, int Height) dims,
+        Span<byte> destination,
+        ScreenCaptureSurface surface)
+    {
+        if (!surface.EnsureSurface(hdcScreen, dims.Width, dims.Height))
+        {
+            return false;
+        }
+
+        var bltOk = BlitScreenToMemory(surface.MemoryDc, hdcScreen, dims);
+        return bltOk && ReadBitmapBits(surface.MemoryDc, surface.BitmapHandle, (dims.Width, dims.Height), destination);
+    }
+
+    private static bool CaptureWithTransientObjects(
+        IntPtr hdcScreen,
+        (int ScreenW, int ScreenH, int Width, int Height) dims,
         Span<byte> destination)
     {
-        var hdcMem = CreateCompatibleDC(hdcScreen);
-        var hBitmap = CreateCompatibleBitmap(hdcScreen, dims.Width, dims.Height);
+        var hdcMem = Win32ScreenCapturePInvoke.CreateCompatibleDC(hdcScreen);
+        var hBitmap = Win32ScreenCapturePInvoke.CreateCompatibleBitmap(hdcScreen, dims.Width, dims.Height);
         if (hdcMem == IntPtr.Zero || hBitmap == IntPtr.Zero)
         {
             CleanupGdiObjects(hdcMem, hBitmap, IntPtr.Zero);
             return false;
         }
 
-        var hOld = SelectObject(hdcMem, hBitmap);
+        var hOld = Win32ScreenCapturePInvoke.SelectObject(hdcMem, hBitmap);
         try
         {
-            _ = SetStretchBltMode(hdcMem, StretchHalftone);
-            _ = SetBrushOrgEx(hdcMem, 0, 0, IntPtr.Zero);
-            var bltOk = StretchBlt(hdcMem, 0, 0, dims.Width, dims.Height, hdcScreen, 0, 0, dims.ScreenW, dims.ScreenH, SrcCopy);
+            var bltOk = BlitScreenToMemory(hdcMem, hdcScreen, dims);
             return bltOk && ReadBitmapBits(hdcMem, hBitmap, (dims.Width, dims.Height), destination);
         }
         finally
         {
             CleanupGdiObjects(hdcMem, hBitmap, hOld);
         }
+    }
+
+    private static bool BlitScreenToMemory(
+        IntPtr hdcMem,
+        IntPtr hdcScreen,
+        (int ScreenW, int ScreenH, int Width, int Height) dims)
+    {
+        if (dims.Width == dims.ScreenW && dims.Height == dims.ScreenH)
+        {
+            return Win32ScreenCapturePInvoke.BitBlt(hdcMem, 0, 0, dims.Width, dims.Height, hdcScreen, 0, 0, Win32ScreenCapturePInvoke.RopSrcCopyCapture);
+        }
+
+        _ = Win32ScreenCapturePInvoke.SetStretchBltMode(hdcMem, Win32ScreenCapturePInvoke.StretchHalftone);
+        _ = Win32ScreenCapturePInvoke.SetBrushOrgEx(hdcMem, 0, 0, IntPtr.Zero);
+        return Win32ScreenCapturePInvoke.StretchBlt(hdcMem, 0, 0, dims.Width, dims.Height, hdcScreen, 0, 0, dims.ScreenW, dims.ScreenH, Win32ScreenCapturePInvoke.RopSrcCopyCapture);
     }
 
     private static bool ReadBitmapBits(
@@ -110,7 +146,7 @@ internal static class Win32ScreenCaptureNative
         try
         {
             var bmi = BuildTopDownBmiHeader(target.Width, target.Height);
-            var lines = GetDIBits(hdcMem, hBitmap, 0, (uint)target.Height, rented, bmi, 0);
+            var lines = Win32ScreenCapturePInvoke.GetDIBits(hdcMem, hBitmap, 0, (uint)target.Height, rented, bmi, 0);
             if (lines <= 0 || !NormalizeAlphaAndVerifyNonEmpty(rented.AsSpan(0, byteCount)))
             {
                 return false;
@@ -153,93 +189,27 @@ internal static class Win32ScreenCaptureNative
     {
         if (hdcMem != IntPtr.Zero && hOld != IntPtr.Zero)
         {
-            _ = SelectObject(hdcMem, hOld);
+            _ = Win32ScreenCapturePInvoke.SelectObject(hdcMem, hOld);
         }
 
         if (hBitmap != IntPtr.Zero)
         {
-            _ = DeleteObject(hBitmap);
+            _ = Win32ScreenCapturePInvoke.DeleteObject(hBitmap);
         }
 
         if (hdcMem != IntPtr.Zero)
         {
-            _ = DeleteDC(hdcMem);
+            _ = Win32ScreenCapturePInvoke.DeleteDC(hdcMem);
         }
     }
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint dwAffinity);
+    internal static IntPtr CreateCompatibleDc(IntPtr hdc) => Win32ScreenCapturePInvoke.CreateCompatibleDC(hdc);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern int GetSystemMetrics(int nIndex);
+    internal static IntPtr CreateCompatibleBmp(IntPtr hdc, int cx, int cy) => Win32ScreenCapturePInvoke.CreateCompatibleBitmap(hdc, cx, cy);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern IntPtr GetDC(IntPtr hWnd);
+    internal static IntPtr SelectGdiObject(IntPtr hdc, IntPtr h) => Win32ScreenCapturePInvoke.SelectObject(hdc, h);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDc);
+    internal static int DeleteGdiObject(IntPtr ho) => Win32ScreenCapturePInvoke.DeleteObject(ho);
 
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern int GetDeviceCaps(IntPtr hdc, int index);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern int DeleteDC(IntPtr hdc);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int cx, int cy);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr h);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern int DeleteObject(IntPtr ho);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern int SetStretchBltMode(IntPtr hdc, int mode);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern int SetBrushOrgEx(IntPtr hdc, int x, int y, IntPtr lppt);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool StretchBlt(
-        IntPtr hdcDest,
-        int xDest,
-        int yDest,
-        int wDest,
-        int hDest,
-        IntPtr hdcSrc,
-        int xSrc,
-        int ySrc,
-        int wSrc,
-        int hSrc,
-        int rop);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("gdi32.dll", ExactSpelling = true)]
-    private static extern int GetDIBits(
-        IntPtr hdc,
-        IntPtr hbm,
-        uint start,
-        uint cLines,
-        [Out] byte[] lpvBits,
-        byte[] lpbmi,
-        uint usage);
+    internal static int DeleteDc(IntPtr hdc) => Win32ScreenCapturePInvoke.DeleteDC(hdc);
 }

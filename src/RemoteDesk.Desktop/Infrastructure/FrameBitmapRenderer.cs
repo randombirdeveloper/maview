@@ -16,8 +16,11 @@ internal static class FrameBitmapRenderer
     private const int WebpHeaderLength = 8;
 
     public static WriteableBitmap CreateBlankBitmap() =>
+        CreateBitmap(Width, Height);
+
+    public static WriteableBitmap CreateBitmap(int width, int height) =>
         new(
-            new PixelSize(Width, Height),
+            new PixelSize(width, height),
             new Vector(96, 96),
             PixelFormat.Bgra8888,
             AlphaFormat.Opaque);

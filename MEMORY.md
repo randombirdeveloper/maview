@@ -33,8 +33,8 @@ Use this map to open only the files you need.
 | RemoteDesk.Domain | Entities, value objects, domain events | SessionId, SessionRecord, PeerIdentity, ThumbnailRef, LocaleKey | implemented |
 | RemoteDesk.Application | Use cases, ports | SessionHandlerBase, IStartSessionHandler, ISessionRepository, ConsentDeniedException, InvalidPairingCodeException, SelfConnectionException | implemented |
 | RemoteDesk.Infrastructure | SQLite, file storage, clock | DisposableBase, AsyncDisposableBase, SqliteSessionRepository | implemented |
-| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, DesktopScreenFrameSource, SimulatedDesktopFrameSource, FramePool, FrameLease | implemented |
-| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent, InputActionKind, Win32DesktopInputDispatcher, Win32KeyboardMapper, SendInputNative, SendInputHardwareDispatcher, InputEventCodec | implemented |
+| RemoteDesk.Capture | Screen capture, frame pooling | IFrameSource, DesktopScreenFrameSource, SimulatedDesktopFrameSource, FramePool, FrameLease, FrameGeometry, CaptureResolutionProfile, ScreenCaptureSurface, Win32ScreenCapturePInvoke | implemented |
+| RemoteDesk.Input | Mouse and keyboard injection | IInputInjector, InputEvent, InputActionKind, Win32DesktopInputDispatcher, Win32KeyboardMapper, SendInputNative, SendInputHardwareDispatcher, InputEventCodec, CursorShapeKind, RemoteCursorState, SpecialKeyAction, Win32CursorCapture, CursorStateCodec | implemented |
 | RemoteDesk.Transport | Encrypted channels, signaling client | ISecureChannel, ISignalingClient, TcpPeerTransportNode, PacketFrameCodec, SessionTelemetryTracker | implemented |
 | RemoteDesk.Security | Consent, pairing, audit log | IConsentGate, IAuditLog, ISessionIndicator, UnattendedAccessPolicy, PairingCode, PairingCodeGenerator, PairingCodeValidator, PairingCodeParser, SessionPairingGuard | implemented |
 | RemoteDesk.Sessions | History, thumbnails, listing | ISessionCatalog, IThumbnailStore, BoundedThumbnailCache, SessionTitleFormatter, RetentionSweeper | implemented |
@@ -42,7 +42,7 @@ Use this map to open only the files you need.
 | RemoteDesk.Theming | Theme engine | IThemeService, ThemeDefinition, IBackgroundScheme, IPrimaryPalette | implemented |
 | RemoteDesk.Extensions.Abstractions | Extension contracts | IExtension, ExtensionBase, ExtensionManifest, IExtensionContext | implemented |
 | RemoteDesk.Extensions.Host | Loader, unloader | IExtensionHost, IContributionRegistry, PermissionDeniedException | implemented |
-| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, ActiveSessionBanner, ActiveSessionWidgetWindow, LiveFrameCanvasRenderer, AvaloniaKeyMapper, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, LiveSessionFloatingBar, LiveStagePointerCoordinator, SecurityWorkspacePanel, UserPreferencesStore | implemented |
+| RemoteDesk.Desktop | Views, view models, composition root | MainWindow, ActiveSessionController, ActiveSessionBanner, ActiveSessionWidgetWindow, LiveFrameCanvasRenderer, AvaloniaKeyMapper, SessionTransportCoordinator, WindowTrayCoordinator, PeerIdentityResolver, LiveSessionStagePanel, LiveSessionFloatingBar, LiveStagePointerCoordinator, SecurityWorkspacePanel, UserPreferencesStore, LiveSessionActionMenu, SessionActionCoordinator, SessionLifecycleCoordinator | implemented |
 | backend | Signaling and relay in Go | Server, PeerRegistry, PairingStore, Hub, CiphertextRelay | implemented |
 
 ## 3. Architecture Decisions
@@ -57,6 +57,7 @@ Use this map to open only the files you need.
 | ADR-006 | 2026-10-31 | Sessions keyed by SessionId (GUID v7), thumbnails stored under that id | Prevents mixing sessions and images |
 | ADR-007 | 2026-10-31 | Go 1.25 signaling and ciphertext relay with direct P2P ECDH fallback | Supports both local peer-to-peer and remote NAT traversal |
 | ADR-008 | 2026-11-01 | Win32 SendInput hardware injection, transport input packet loop, and full-screen stage | Replaces synthetic message posting with OS hardware input simulation, connects transport input transmission, and adds borderless full-screen with floating toolbar |
+| ADR-009 | 2026-11-01 | Dynamic aspect-preserving resolution capture, GDI CAPTUREBLT surface reuse, Win32 native cursor shape synchronization, and hardware special action dispatch | Eliminates fixed 720p scaling blur, captures layered windows, delivers zero-delay native cursor rendering, and adds Ctrl+Alt+Del / Win+D / Win+L / Alt+Tab shortcuts |
 
 ## 4. Conventions Learned
 
@@ -85,6 +86,7 @@ Newest first. One entry per commit.
 
 | Date | Commit | Type | Summary | Files or modules touched |
 |---|---|---|---|---|
+| 2026-11-01 | HEAD | feat | Add dynamic resolution capture, CAPTUREBLT surface caching, Win32 native cursor shape sync, and hardware special action toolbar | RemoteDesk.Capture, RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
 | 2026-11-01 | 55ba886 | feat | Add Win32 SendInput hardware injection, transport input packet loop, full-screen stage toggle, and floating control bar | RemoteDesk.Input, RemoteDesk.Transport, RemoteDesk.Desktop, locales/, tests/ |
 | 2026-11-01 | 1d9a254 | feat | Add accessible automation names for icon buttons and navigation elements | RemoteDesk.Desktop |
 | 2026-11-01 | 61ce793 | fix | Harden SQLite repository with WAL mode, busy timeout, reverse-chronological order, and coalesce upsert | RemoteDesk.Infrastructure |

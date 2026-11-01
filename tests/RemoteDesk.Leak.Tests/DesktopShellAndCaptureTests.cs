@@ -38,7 +38,7 @@ public sealed class DesktopShellAndCaptureTests
         var ct = TestContext.Current.CancellationToken;
         var pool = new FramePool();
         var fallback = new SimulatedDesktopFrameSource(pool);
-        var source = new DesktopScreenFrameSource(pool, fallback);
+        using var source = new DesktopScreenFrameSource(pool, fallback);
         using (var lease = await source.CaptureFrameAsync(SessionId.CreateNew(), ct))
         {
             pool.ActiveBufferCount.ShouldBe(1);
@@ -60,7 +60,7 @@ public sealed class DesktopShellAndCaptureTests
         var ct = TestContext.Current.CancellationToken;
         var pool = new FramePool();
         var fallback = new SimulatedDesktopFrameSource(pool);
-        var source = new DesktopScreenFrameSource(pool, fallback);
+        using var source = new DesktopScreenFrameSource(pool, fallback);
         var renderer = new LiveFrameCanvasRenderer();
         using (var lease = await source.CaptureLiveFrameAsync(SessionId.CreateNew(), ct))
         {

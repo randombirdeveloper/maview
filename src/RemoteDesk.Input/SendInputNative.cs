@@ -80,6 +80,10 @@ internal static class SendInputNative
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
     internal static extern int GetSystemMetrics(int nIndex);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32), DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool LockWorkStation();
+
     public static bool MoveCursor(int x, int y) =>
         OperatingSystem.IsWindows() && SetCursorPos(x, y);
 

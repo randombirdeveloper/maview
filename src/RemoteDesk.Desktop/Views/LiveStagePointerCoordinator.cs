@@ -73,6 +73,7 @@ internal sealed class LiveStagePointerCoordinator
         if (_state.Dragging) { _state.Mode = 4; }
         var shouldCapture = _state.Dragging && Environment.TickCount64 - _lastDragTick >= 20;
         if (shouldCapture) { _lastDragTick = Environment.TickCount64; }
+        UpdateViewportCursor(_controller.LastRemoteCursor.ShapeKind);
         DispatchAndRedraw(pos, _state.Dragging ? InputActionKind.LeftButtonDrag : InputActionKind.PointerMove, shouldCapture);
     }
 
@@ -125,10 +126,29 @@ internal sealed class LiveStagePointerCoordinator
         ScheduleFollowUp();
     }
 
+    private void UpdateViewportCursor(CursorShapeKind shape)
+    {
+        var standard = shape switch
+        {
+            CursorShapeKind.IBeam => StandardCursorType.Ibeam,
+            CursorShapeKind.Hand => StandardCursorType.Hand,
+            CursorShapeKind.Wait => StandardCursorType.Wait,
+            CursorShapeKind.Crosshair => StandardCursorType.Cross,
+            CursorShapeKind.SizeAll => StandardCursorType.SizeAll,
+            CursorShapeKind.SizeNorthSouth => StandardCursorType.SizeNorthSouth,
+            CursorShapeKind.SizeWestEast => StandardCursorType.SizeWestEast,
+            CursorShapeKind.SizeNorthEastSouthWest => StandardCursorType.TopRightCorner,
+            CursorShapeKind.SizeNorthWestSouthEast => StandardCursorType.TopLeftCorner,
+            CursorShapeKind.NotAllowed => StandardCursorType.No,
+            _ => StandardCursorType.Arrow
+        };
+        _screenViewport.Cursor = new Cursor(standard);
+    }
+
     private void DispatchAndRedraw((int X, int Y) pos, InputActionKind kind, bool forceCapture)
     {
         _ = _controller.TryInjectPointer(pos, kind);
-        _canvasRenderer.RedrawOverlay(_controller.LastCursorPosition, DragOverlayState);
+        _canvasRenderer.RedrawOverlay(_controller.LastCursorPosition, DragOverlayState, _controller.LastRemoteCursor);
         if (kind != InputActionKind.PointerMove) { _onFeedback(_state.Mode, string.Empty); }
         _screenImage.InvalidateVisual();
         if (forceCapture) { ScheduleFollowUp(); }
@@ -146,6 +166,6 @@ internal sealed class LiveStagePointerCoordinator
     {
         var target = _screenImage.Bounds.Width > 1 && _screenImage.Bounds.Height > 1 ? (Visual)_screenImage : _screenViewport;
         var pt = e.GetPosition(target);
-        return LiveSessionStagePanel.MapPointToCanvas((pt.X, pt.Y), (target.Bounds.Width, target.Bounds.Height));
+        return LiveSessionStagePanel.MapPointToCanvas((pt.X, pt.Y), (target.Bounds.Width, target.Bounds.Height), (_canvasRenderer.CurrentWidth, _canvasRenderer.CurrentHeight));
     }
 }

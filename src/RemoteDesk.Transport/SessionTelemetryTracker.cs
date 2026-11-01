@@ -8,6 +8,11 @@ public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
     private long _windowBytes;
     private int _lastFps;
     private int _lastKilobytesPerSec;
+    private int _lastCaptureDurationMs;
+    private int _lastRenderDurationMs;
+    private int _lastRttMs;
+    private int _resolutionWidth;
+    private int _resolutionHeight;
 
     public TransportRouteMode ActiveRouteMode { get; private set; } = TransportRouteMode.Loopback;
 
@@ -20,6 +25,32 @@ public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
         lock (_sync)
         {
             ActiveRouteMode = routeMode;
+        }
+    }
+
+    public void RecordTiming(int captureDurationMs, int renderDurationMs)
+    {
+        lock (_sync)
+        {
+            _lastCaptureDurationMs = Math.Max(0, captureDurationMs);
+            _lastRenderDurationMs = Math.Max(0, renderDurationMs);
+        }
+    }
+
+    public void RecordResolution(int width, int height)
+    {
+        lock (_sync)
+        {
+            _resolutionWidth = Math.Max(0, width);
+            _resolutionHeight = Math.Max(0, height);
+        }
+    }
+
+    public void RecordRtt(int rttMs)
+    {
+        lock (_sync)
+        {
+            _lastRttMs = Math.Max(0, rttMs);
         }
     }
 
@@ -65,7 +96,12 @@ public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
                 _lastKilobytesPerSec,
                 TotalFrames,
                 TotalBytes,
-                ActiveRouteMode);
+                ActiveRouteMode,
+                _lastCaptureDurationMs,
+                _lastRenderDurationMs,
+                _lastRttMs,
+                _resolutionWidth,
+                _resolutionHeight);
         }
     }
 
@@ -80,6 +116,11 @@ public sealed class SessionTelemetryTracker(TimeProvider timeProvider)
             TotalBytes = 0;
             _lastFps = 0;
             _lastKilobytesPerSec = 0;
+            _lastCaptureDurationMs = 0;
+            _lastRenderDurationMs = 0;
+            _lastRttMs = 0;
+            _resolutionWidth = 0;
+            _resolutionHeight = 0;
             ActiveRouteMode = TransportRouteMode.Loopback;
         }
     }

@@ -86,6 +86,35 @@ internal sealed class SessionTransportCoordinator(DesktopAppServices services)
         }
     }
 
+    public async Task SendSpecialActionAsync(
+        SpecialKeyAction action,
+        CancellationToken cancellationToken)
+    {
+        if (_viewerChannel is null || _hostChannel is null) { return; }
+        var seq = Interlocked.Increment(ref _packetSequence);
+        var frame = PacketFrameCodec.Encode(new TransportPacket(TransportPacketKind.ControlState, seq, new byte[] { (byte)action }));
+        await _viewerChannel.SendAsync(frame, cancellationToken).ConfigureAwait(true);
+        var hostReceived = await _hostChannel.ReceiveAsync(cancellationToken).ConfigureAwait(true);
+        var decoded = PacketFrameCodec.Decode(hostReceived);
+        if (decoded.Kind == TransportPacketKind.ControlState && decoded.Payload.Length > 0)
+        {
+            var receivedAction = (SpecialKeyAction)decoded.Payload.Span[0];
+            var sessionId = services.SessionIndicator.ActiveSessionId ?? SessionId.CreateNew();
+            _ = services.InputInjector.TryInjectSpecialAction(sessionId, receivedAction);
+        }
+    }
+
+    public async Task SendCursorStateAsync(
+        RemoteCursorState cursorState,
+        CancellationToken cancellationToken)
+    {
+        if (_viewerChannel is null || _hostChannel is null) { return; }
+        var encoded = CursorStateCodec.Encode(cursorState);
+        var seq = Interlocked.Increment(ref _packetSequence);
+        var frame = PacketFrameCodec.Encode(new TransportPacket(TransportPacketKind.CursorState, seq, encoded));
+        await _viewerChannel.SendAsync(frame, cancellationToken).ConfigureAwait(true);
+    }
+
     private static TransportPacketKind ResolvePacketKind(string message)
     {
         if (message.StartsWith("FILE:", StringComparison.Ordinal))

@@ -10,5 +10,6 @@ public enum TransportPacketKind
     FileChunk = 5,
     ControlState = 6,
     Heartbeat = 7,
-    Disconnect = 8
+    Disconnect = 8,
+    CursorState = 9
 }

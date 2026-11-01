@@ -75,5 +75,20 @@
   "common.live.toggle_drawer": "Chat & Files",
   "common.live.open_stage": "Session Control",
   "common.live.fullscreen": "Full Screen (F11)",
-  "common.live.exit_fullscreen": "Exit Full Screen (F11)"
+  "common.live.exit_fullscreen": "Exit Full Screen (F11)",
+  "common.live.quick_actions": "Quick Actions",
+  "common.live.action_cad": "Send Ctrl+Alt+Del",
+  "common.live.action_wind": "Show Desktop (Win+D)",
+  "common.live.action_winl": "Lock Workstation (Win+L)",
+  "common.live.action_taskmgr": "Task Manager (Ctrl+Shift+Esc)",
+  "common.live.action_alttab": "Switch Window (Alt+Tab)",
+  "common.live.quality_profile": "Quality Profile",
+  "common.live.quality_auto": "Auto Quality",
+  "common.live.quality_native": "Sharp (Native)",
+  "common.live.quality_1080p": "High (1080p)",
+  "common.live.quality_720p": "Balanced (720p)",
+  "common.live.scale_mode": "Display Scale",
+  "common.live.scale_fit": "Fit to Window",
+  "common.live.scale_original": "100% Actual Size",
+  "common.live.special_injected": "Action executed: {action}"
 }

@@ -81,4 +81,19 @@ public static class CommonKeys
     public static readonly LocaleKey LiveOpenStage = new("common.live.open_stage");
     public static readonly LocaleKey LiveFullScreen = new("common.live.fullscreen");
     public static readonly LocaleKey LiveExitFullScreen = new("common.live.exit_fullscreen");
+    public static readonly LocaleKey LiveQuickActions = new("common.live.quick_actions");
+    public static readonly LocaleKey LiveActionCad = new("common.live.action_cad");
+    public static readonly LocaleKey LiveActionWinD = new("common.live.action_wind");
+    public static readonly LocaleKey LiveActionWinL = new("common.live.action_winl");
+    public static readonly LocaleKey LiveActionTaskMgr = new("common.live.action_taskmgr");
+    public static readonly LocaleKey LiveActionAltTab = new("common.live.action_alttab");
+    public static readonly LocaleKey LiveQualityProfile = new("common.live.quality_profile");
+    public static readonly LocaleKey LiveQualityAuto = new("common.live.quality_auto");
+    public static readonly LocaleKey LiveQualityNative = new("common.live.quality_native");
+    public static readonly LocaleKey LiveQuality1080p = new("common.live.quality_1080p");
+    public static readonly LocaleKey LiveQuality720p = new("common.live.quality_720p");
+    public static readonly LocaleKey LiveScaleMode = new("common.live.scale_mode");
+    public static readonly LocaleKey LiveScaleFit = new("common.live.scale_fit");
+    public static readonly LocaleKey LiveScaleOriginal = new("common.live.scale_original");
+    public static readonly LocaleKey LiveSpecialInjected = new("common.live.special_injected");
 }
